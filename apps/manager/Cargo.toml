@@ -1,0 +1,17 @@
+[package]
+name = "dataset-manager"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dataset-manager-catalog = { path = "../../crates/catalog" }
+dataset-manager-domain = { path = "../../crates/domain" }
+dataset-manager-grpc-api = { path = "../../crates/grpc-api" }
+dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }
+dataset-manager-persistence-sqlite = { path = "../../crates/persistence-sqlite" }
+
+[lints]
+workspace = true

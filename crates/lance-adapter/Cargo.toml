@@ -1,0 +1,14 @@
+[package]
+name = "dataset-manager-lance-adapter"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dataset-manager-catalog = { path = "../catalog" }
+dataset-manager-domain = { path = "../domain" }
+
+[lints]
+workspace = true
