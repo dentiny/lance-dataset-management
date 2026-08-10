@@ -18,6 +18,14 @@
 - [ ] Package a single-replica Kubernetes deployment with persistent storage
 - [ ] Run restart and end-to-end retention tests
 
+## Deferred schema evolution
+
+- [ ] Add an ordered `schema_migrations` table with migration checksums
+- [ ] Apply each pending migration exactly once in a transaction
+- [ ] Reject modified migration checksums and databases newer than the binary
+- [ ] Add upgrade tests from every supported historical schema fixture
+- [ ] Add backend-specific migration sets for future PostgreSQL or Spanner adapters
+
 ## Deferred application write WAL
 
 - [ ] Add durable `prepared`, `committed`, `aborted`, and `expired` write intents
@@ -36,6 +44,7 @@ enabled as part of M1. It is not part of the M0–M5 delivery plan.
 - [ ] Add configurable page size and keyset pagination to revision listing
 - [ ] Expose Lance branch ancestry in the revision detail API and UI
 - [ ] Add automatic reconciliation retries with backoff and retry limits
+- [ ] Define retention and pruning for terminal reconciliation tasks without losing blocked/failure status
 - [ ] Add PostgreSQL or Spanner persistence adapters
 - [ ] Add safe registration and cleanup pins for external-root shallow clones
 - [ ] Add authentication and authorization

@@ -41,21 +41,20 @@ enum StorageProvider {
 message DatasetRevision {
   LanceDatasetVersionId key = 1;
   string root_uri = 2;
-  int64 created_at_ms = 3;
+  int64 creation_timestamp_ms = 3;
   string creator = 4;
   optional string pipeline_name = 5;
-  uint64 retention_seconds = 6;
-  int64 deletion_at_ms = 7;
+  // Both fields are absent when the revision is retained forever.
+  optional uint64 retention_seconds = 6;
+  optional int64 deletion_at_ms = 7;
   uint64 estimated_monthly_cost_microusd = 8;
   DatasetState state = 9;
-  uint64 generation = 10;
-  int64 registered_at_ms = 11;
-  int64 updated_at_ms = 12;
-  optional int64 actually_deleted_at_ms = 13;
-  ReconciliationState reconciliation_state = 14;
-  StorageProvider storage_provider = 15;
-  uint64 storage_bytes = 16;
-  string cost_estimator_version = 17;
+  int64 registered_at_ms = 10;
+  int64 update_timestamp_ms = 11;
+  optional int64 actually_deleted_at_ms = 12;
+  // Absent when retained forever and no reconciliation task exists.
+  optional ReconciliationState reconciliation_state = 13;
+  uint64 storage_bytes = 14;
 }
 
 message RegisterRevisionRequest {
@@ -63,10 +62,11 @@ message RegisterRevisionRequest {
   string root_uri = 2;
   string branch = 3;
   uint64 version = 4;
-  int64 created_at_ms = 5;
+  int64 creation_timestamp_ms = 5;
   string creator = 6;
   optional string pipeline_name = 7;
-  uint64 retention_seconds = 8;
+  // Absence means retain forever.
+  optional uint64 retention_seconds = 8;
   StorageProvider storage_provider = 9;
 }
 
@@ -76,7 +76,7 @@ message RegisterRevisionResponse {
 
 enum RevisionSortField {
   REVISION_SORT_FIELD_UNSPECIFIED = 0;
-  REVISION_SORT_FIELD_CREATED_AT = 1;
+  REVISION_SORT_FIELD_CREATION_TIMESTAMP = 1;
   REVISION_SORT_FIELD_DELETION_AT = 2;
   REVISION_SORT_FIELD_ESTIMATED_MONTHLY_COST = 3;
 }
@@ -90,8 +90,8 @@ enum SortDirection {
 message ListRevisionsRequest {
   optional string dataset_id = 1;
   optional string creator = 2;
-  optional int64 created_at_start_ms = 3;
-  optional int64 created_at_end_ms = 4;
+  optional int64 creation_timestamp_start_ms = 3;
+  optional int64 creation_timestamp_end_ms = 4;
   optional int64 deletion_at_start_ms = 5;
   optional int64 deletion_at_end_ms = 6;
   RevisionSortField sort = 7;
@@ -112,8 +112,9 @@ message GetRevisionResponse {
 
 message UpdateRetentionRequest {
   LanceDatasetVersionId key = 1;
-  uint64 retention_seconds = 2;
-  uint64 expected_generation = 3;
+  // Absence means retain forever.
+  optional uint64 retention_seconds = 2;
+  int64 expected_update_timestamp_ms = 3;
   string updated_by = 4;
 }
 

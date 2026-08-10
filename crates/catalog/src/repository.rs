@@ -18,10 +18,11 @@ pub struct RegisterRevision {
     pub root_uri: String,
     pub branch: BranchName,
     pub version: u64,
-    pub created_at: TimestampMillis,
+    pub creation_timestamp: TimestampMillis,
     pub creator: String,
     pub pipeline_name: Option<String>,
-    pub retention: RetentionSeconds,
+    /// `None` means the revision is retained forever.
+    pub retention: Option<RetentionSeconds>,
     pub storage_provider: StorageProvider,
 }
 
@@ -29,8 +30,8 @@ pub struct RegisterRevision {
 pub struct RevisionFilter {
     pub dataset_id: Option<DatasetId>,
     pub creator: Option<String>,
-    pub created_at_start: Option<TimestampMillis>,
-    pub created_at_end: Option<TimestampMillis>,
+    pub creation_timestamp_start: Option<TimestampMillis>,
+    pub creation_timestamp_end: Option<TimestampMillis>,
     pub deletion_at_start: Option<TimestampMillis>,
     pub deletion_at_end: Option<TimestampMillis>,
 }
@@ -45,8 +46,9 @@ pub struct RevisionQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UpdateRetention {
     pub key: LanceDatasetVersionId,
-    pub retention: RetentionSeconds,
-    pub expected_generation: u64,
+    /// `None` changes the revision to retain forever.
+    pub retention: Option<RetentionSeconds>,
+    pub expected_update_timestamp: TimestampMillis,
     pub updated_by: String,
     pub now: TimestampMillis,
 }
@@ -95,6 +97,7 @@ pub trait MetadataRepository: Send + Sync {
         request: UpdateRetention,
     ) -> BoxFuture<'_, CatalogResult<DatasetRevision>>;
 
+    /// Leases due tasks and atomically changes their active datasets to expired.
     fn claim_tasks(
         &self,
         request: ClaimTasks,

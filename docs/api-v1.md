@@ -21,8 +21,9 @@ Registers one successfully committed pipeline revision. The request includes:
 
 - Optional `dataset_id`; omitted for the first revision at a new root
 - Root URI, branch, and Lance version
-- Creation time, creator, and optional pipeline name
-- Retention and required storage provider: Crusoe, Oracle, or local
+- Creation timestamp, creator, and optional pipeline name
+- Optional retention in seconds; omission means retain forever
+- Required storage provider: Crusoe, Oracle, or local
 
 The catalog assigns a UUIDv7 for a new root. Registration retry guarantees are
 deferred to the write-intent TODO, where the intent ID becomes the idempotency
@@ -35,10 +36,10 @@ provide cost:
 - Crusoe and Oracle use their configured monthly GiB rates.
 - Local always returns `0` micro-USD per month.
 
-The response includes provider, overall revision storage bytes, estimated
-monthly cost, and estimator/pricing version. Storage bytes are the total size
-reported by Lance for that revision, not only the bytes introduced by that
-version.
+The response includes overall revision storage bytes and estimated monthly
+cost. Storage bytes are the total size reported by Lance for that revision, not
+only the bytes introduced by that version. Provider and estimator version are
+not persisted or returned.
 
 ## ListRevisions
 
@@ -46,7 +47,7 @@ Supports:
 
 - Dataset ID and creator filters
 - Creation timestamp range
-- Deletion timestamp range
+- Deletion timestamp range; forever-retained revisions do not match this filter
 - Creation, deletion, or estimated-cost sorting
 - Ascending or descending direction
 
@@ -54,7 +55,7 @@ V1 returns at most 50 revisions. Unspecified sort and direction mean creation
 time descending:
 
 ```text
-created_at DESC, dataset_id ASC, branch ASC, version DESC
+creation_timestamp DESC, dataset_id ASC, branch ASC, version DESC
 ```
 
 ## GetRevision
@@ -68,18 +69,21 @@ and the current reconciliation state.
 Accepts:
 
 - Structured revision key
-- New retention in seconds
-- Expected metadata generation
+- Optional new retention in seconds; omission means retain forever
+- Expected `update_timestamp_ms` from the revision being edited
 - Identity of the actor performing the update
 
-A successful call recomputes deletion time and increments generation. A stale
-generation returns `ABORTED`. Deleted revisions cannot be revived in V1.
+A successful call recomputes or clears deletion time, atomically creates or
+removes the reconciliation task, and assigns a strictly newer
+`update_timestamp_ms`.
+A timestamp mismatch returns `ABORTED`. Expired or deleted revisions cannot be
+revived in V1.
 
 ## Error mapping
 
 - `INVALID_ARGUMENT`: malformed key, filters, retention, or cost
 - `NOT_FOUND`: catalog revision or submitted Lance reference does not exist
-- `ABORTED`: optimistic generation or lease was superseded
+- `ABORTED`: `expected_update_timestamp_ms` does not match the current revision
 - `FAILED_PRECONDITION`: request violates lifecycle or leaf-deletion policy
 - `UNAVAILABLE`: transient database, storage, or network failure
 - `INTERNAL`: unexpected invariant or implementation failure

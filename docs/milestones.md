@@ -19,11 +19,13 @@ compiles against it, and no unresolved design choice blocks M1.
 
 Implement migrations and `MetadataRepository` using an on-disk WAL database.
 Add registration, lookup, fixed-limit filtering and sorting, retention
-compare-and-set, atomic claims, long lease timestamps, failure, and completion.
+updates, atomic claims, long lease timestamps, failure, and completion.
 
 Success means concurrent connections cannot claim the same available task,
-stale retention updates fail, required queries use their intended indexes, and
-adapter contract tests pass against an on-disk database.
+forever-retained revisions have no reconciliation task, stale timestamp CAS
+updates fail, retention changes are rejected after a revision expires, required
+queries use their intended indexes, and adapter contract tests pass against an
+on-disk database.
 
 ## M2 — Catalog service
 
@@ -42,8 +44,8 @@ Implement server-rendered pages for the newest 50 revisions, filters, sorting,
 human-readable overall storage size, revision details, task state, and retention
 updates.
 
-Success means every agreed workflow works without JavaScript and stale retention
-forms display a conflict instead of overwriting data.
+Success means every agreed workflow works without JavaScript and retention
+editing is unavailable after a revision leaves the active state.
 
 ## M4 — Reconciliation engine
 

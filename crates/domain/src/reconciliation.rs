@@ -14,11 +14,10 @@ pub enum ReconciliationState {
 pub struct ReconciliationTask {
     pub key: LanceDatasetVersionId,
     pub state: ReconciliationState,
-    pub expected_generation: Option<u64>,
     pub lease_until: Option<TimestampMillis>,
     pub scheduled_at: TimestampMillis,
     pub status_reason: Option<String>,
     pub result_json: Option<String>,
-    pub created_at: TimestampMillis,
-    pub updated_at: TimestampMillis,
+    pub creation_timestamp: TimestampMillis,
+    pub update_timestamp: TimestampMillis,
 }

@@ -22,10 +22,8 @@ impl CostEstimator for LocalCostEstimator {
         Box::pin(async move {
             ensure_provider(StorageProvider::Local, request.provider)?;
             Ok(CostEstimate {
-                provider: StorageProvider::Local,
                 storage_bytes: request.storage_bytes,
                 monthly_cost: MicroUsd(0),
-                estimator_version: "local-zero-v1".to_owned(),
             })
         })
     }
@@ -34,7 +32,6 @@ impl CostEstimator for LocalCostEstimator {
 #[derive(Clone, Debug)]
 pub struct CrusoeCostEstimator {
     monthly_micro_usd_per_gib: u64,
-    estimator_version: String,
 }
 
 impl CrusoeCostEstimator {
@@ -42,17 +39,11 @@ impl CrusoeCostEstimator {
     ///
     /// # Errors
     ///
-    /// Returns an error when the configured monthly GiB rate is zero or the
-    /// estimator version is empty.
-    pub fn new(
-        monthly_micro_usd_per_gib: u64,
-        estimator_version: impl Into<String>,
-    ) -> CatalogResult<Self> {
-        let estimator_version = estimator_version.into();
-        validate_pricing(monthly_micro_usd_per_gib, &estimator_version)?;
+    /// Returns an error when the configured monthly GiB rate is zero.
+    pub fn new(monthly_micro_usd_per_gib: u64) -> CatalogResult<Self> {
+        validate_pricing(monthly_micro_usd_per_gib)?;
         Ok(Self {
             monthly_micro_usd_per_gib,
-            estimator_version,
         })
     }
 }
@@ -67,14 +58,8 @@ impl CostEstimator for CrusoeCostEstimator {
         request: CostEstimationRequest,
     ) -> BoxFuture<'_, CatalogResult<CostEstimate>> {
         let monthly_micro_usd_per_gib = self.monthly_micro_usd_per_gib;
-        let estimator_version = self.estimator_version.clone();
         Box::pin(async move {
-            estimate_cloud_storage(
-                StorageProvider::Crusoe,
-                monthly_micro_usd_per_gib,
-                &estimator_version,
-                &request,
-            )
+            estimate_cloud_storage(StorageProvider::Crusoe, monthly_micro_usd_per_gib, &request)
         })
     }
 }
@@ -82,7 +67,6 @@ impl CostEstimator for CrusoeCostEstimator {
 #[derive(Clone, Debug)]
 pub struct OracleCostEstimator {
     monthly_micro_usd_per_gib: u64,
-    estimator_version: String,
 }
 
 impl OracleCostEstimator {
@@ -90,17 +74,11 @@ impl OracleCostEstimator {
     ///
     /// # Errors
     ///
-    /// Returns an error when the configured monthly GiB rate is zero or the
-    /// estimator version is empty.
-    pub fn new(
-        monthly_micro_usd_per_gib: u64,
-        estimator_version: impl Into<String>,
-    ) -> CatalogResult<Self> {
-        let estimator_version = estimator_version.into();
-        validate_pricing(monthly_micro_usd_per_gib, &estimator_version)?;
+    /// Returns an error when the configured monthly GiB rate is zero.
+    pub fn new(monthly_micro_usd_per_gib: u64) -> CatalogResult<Self> {
+        validate_pricing(monthly_micro_usd_per_gib)?;
         Ok(Self {
             monthly_micro_usd_per_gib,
-            estimator_version,
         })
     }
 }
@@ -115,24 +93,15 @@ impl CostEstimator for OracleCostEstimator {
         request: CostEstimationRequest,
     ) -> BoxFuture<'_, CatalogResult<CostEstimate>> {
         let monthly_micro_usd_per_gib = self.monthly_micro_usd_per_gib;
-        let estimator_version = self.estimator_version.clone();
         Box::pin(async move {
-            estimate_cloud_storage(
-                StorageProvider::Oracle,
-                monthly_micro_usd_per_gib,
-                &estimator_version,
-                &request,
-            )
+            estimate_cloud_storage(StorageProvider::Oracle, monthly_micro_usd_per_gib, &request)
         })
     }
 }
 
-fn validate_pricing(monthly_micro_usd_per_gib: u64, estimator_version: &str) -> CatalogResult<()> {
+fn validate_pricing(monthly_micro_usd_per_gib: u64) -> CatalogResult<()> {
     if monthly_micro_usd_per_gib == 0 {
         return Err(invalid_input("monthly GiB price must be greater than zero"));
-    }
-    if estimator_version.is_empty() {
-        return Err(invalid_input("estimator version cannot be empty"));
     }
     Ok(())
 }
@@ -140,7 +109,6 @@ fn validate_pricing(monthly_micro_usd_per_gib: u64, estimator_version: &str) -> 
 fn estimate_cloud_storage(
     provider: StorageProvider,
     monthly_micro_usd_per_gib: u64,
-    estimator_version: &str,
     request: &CostEstimationRequest,
 ) -> CatalogResult<CostEstimate> {
     ensure_provider(provider, request.provider)?;
@@ -152,10 +120,8 @@ fn estimate_cloud_storage(
         .map_err(|_| invalid_input("estimated monthly storage cost exceeds u64"))?;
 
     Ok(CostEstimate {
-        provider,
         storage_bytes: request.storage_bytes,
         monthly_cost: MicroUsd(monthly_cost),
-        estimator_version: estimator_version.to_owned(),
     })
 }
 
@@ -191,16 +157,14 @@ mod tests {
 
     #[test]
     fn crusoe_uses_configured_rate() {
-        let estimator =
-            CrusoeCostEstimator::new(25_000, "crusoe-standard-2026-08").expect("valid pricing");
+        let estimator = CrusoeCostEstimator::new(25_000).expect("valid pricing");
         let estimate = run_estimate(&estimator, StorageProvider::Crusoe, ONE_GIB / 2);
         assert_eq!(estimate.monthly_cost, MicroUsd(12_500));
     }
 
     #[test]
     fn oracle_rounds_fractional_micro_usd_up() {
-        let estimator =
-            OracleCostEstimator::new(25_000, "oracle-standard-2026-08").expect("valid pricing");
+        let estimator = OracleCostEstimator::new(25_000).expect("valid pricing");
         let estimate = run_estimate(&estimator, StorageProvider::Oracle, 1);
         assert_eq!(estimate.monthly_cost, MicroUsd(1));
     }

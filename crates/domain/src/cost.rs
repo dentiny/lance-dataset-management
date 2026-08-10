@@ -13,8 +13,6 @@ pub enum StorageProvider {
 /// Reproducible monthly storage-cost estimate for one managed revision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CostEstimate {
-    pub provider: StorageProvider,
     pub storage_bytes: u64,
     pub monthly_cost: MicroUsd,
-    pub estimator_version: String,
 }

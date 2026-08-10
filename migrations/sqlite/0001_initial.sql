@@ -10,24 +10,22 @@ CREATE TABLE datasets (
 
     root_uri TEXT NOT NULL,
 
-    created_at_ms INTEGER NOT NULL,
+    creation_timestamp_ms INTEGER NOT NULL,
     creator TEXT NOT NULL,
     pipeline_name TEXT,
 
-    retention_seconds INTEGER NOT NULL,
-    deletion_at_ms INTEGER NOT NULL,
+    -- Both NULL means retain forever.
+    retention_seconds INTEGER,
+    deletion_at_ms INTEGER,
 
-    storage_provider TEXT NOT NULL,
     storage_bytes INTEGER NOT NULL,
     estimated_monthly_cost_microusd INTEGER NOT NULL,
-    cost_estimator_version TEXT NOT NULL,
     metadata_json TEXT NOT NULL DEFAULT '{}',
 
     state TEXT NOT NULL DEFAULT 'active'
         CHECK (state IN ('active', 'expired', 'deleted')),
-    generation INTEGER NOT NULL DEFAULT 1,
     registered_at_ms INTEGER NOT NULL,
-    updated_at_ms INTEGER NOT NULL,
+    update_timestamp_ms INTEGER NOT NULL,
     actually_deleted_at_ms INTEGER,
 
     PRIMARY KEY (dataset_id, branch, version),
@@ -35,20 +33,20 @@ CREATE TABLE datasets (
     CHECK (length(dataset_id) > 0),
     CHECK (length(branch) BETWEEN 1 AND 512),
     CHECK (version >= 1),
-    CHECK (retention_seconds >= 0),
+    CHECK (retention_seconds IS NULL OR retention_seconds >= 0),
     CHECK (
-        deletion_at_ms =
-        created_at_ms + retention_seconds * 1000
+        (
+            retention_seconds IS NULL AND
+            deletion_at_ms IS NULL
+        ) OR (
+            retention_seconds IS NOT NULL AND
+            deletion_at_ms IS NOT NULL AND
+            deletion_at_ms =
+                creation_timestamp_ms + retention_seconds * 1000
+        )
     ),
-    CHECK (storage_provider IN ('crusoe', 'oracle', 'local')),
     CHECK (storage_bytes >= 0),
     CHECK (estimated_monthly_cost_microusd >= 0),
-    CHECK (length(cost_estimator_version) > 0),
-    CHECK (
-        storage_provider != 'local' OR
-        estimated_monthly_cost_microusd = 0
-    ),
-    CHECK (generation >= 1),
     CHECK (json_valid(metadata_json))
 ) STRICT, WITHOUT ROWID;
 
@@ -65,35 +63,33 @@ CREATE TABLE reconciliation_tasks (
             'succeeded',
             'failed'
         )),
-    expected_generation INTEGER,
-
+    -- Exclusive claim deadline; set only while leased and configured to at
+    -- least 10x the expected maximum cleanup duration.
     lease_until_ms INTEGER,
 
     scheduled_at_ms INTEGER NOT NULL,
     status_reason TEXT,
     result_json TEXT,
-    created_at_ms INTEGER NOT NULL,
-    updated_at_ms INTEGER NOT NULL,
+    creation_timestamp_ms INTEGER NOT NULL,
+    update_timestamp_ms INTEGER NOT NULL,
 
     PRIMARY KEY (dataset_id, branch, version),
     FOREIGN KEY (dataset_id, branch, version)
         REFERENCES datasets(dataset_id, branch, version)
         ON DELETE RESTRICT,
 
-    CHECK (expected_generation IS NULL OR expected_generation >= 1),
     CHECK (result_json IS NULL OR json_valid(result_json)),
     CHECK (
         (
             state = 'leased' AND
-            lease_until_ms IS NOT NULL AND
-            expected_generation IS NOT NULL
+            lease_until_ms IS NOT NULL
         ) OR state != 'leased'
     )
 ) STRICT, WITHOUT ROWID;
 
 CREATE INDEX idx_datasets_recent
 ON datasets (
-    created_at_ms DESC,
+    creation_timestamp_ms DESC,
     dataset_id,
     branch,
     version DESC
@@ -102,7 +98,7 @@ ON datasets (
 CREATE INDEX idx_datasets_creator_recent
 ON datasets (
     creator,
-    created_at_ms DESC,
+    creation_timestamp_ms DESC,
     dataset_id,
     branch,
     version DESC
@@ -131,7 +127,7 @@ ON datasets (
     branch,
     version
 )
-WHERE state = 'active';
+WHERE state = 'active' AND deletion_at_ms IS NOT NULL;
 
 CREATE INDEX idx_reconciliation_runnable
 ON reconciliation_tasks (

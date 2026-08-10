@@ -80,12 +80,12 @@ impl DatasetManagerClient {
             .map(tonic::Response::into_inner)
     }
 
-    /// Updates retention using optimistic generation matching.
+    /// Updates retention using `update_timestamp` compare-and-swap.
     ///
     /// # Errors
     ///
-    /// Returns a gRPC status when the generation is stale, the request is
-    /// invalid, or the call fails.
+    /// Returns a gRPC status when the timestamp is stale, the revision is no
+    /// longer active, the request is invalid, or the call fails.
     pub async fn update_retention(
         &mut self,
         request: UpdateRetentionRequest,

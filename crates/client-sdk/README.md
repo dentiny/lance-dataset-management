@@ -8,7 +8,7 @@ It wraps the protobuf-generated tonic client and exposes typed methods for:
 - Registering a committed pipeline revision
 - Listing managed revisions
 - Fetching one managed revision
-- Updating retention with optimistic generation matching
+- Updating retention with `update_timestamp` compare-and-swap
 
 The SDK intentionally returns tonic `Status` errors so callers can inspect
 standard gRPC codes. M0 does not add implicit retries; callers should set

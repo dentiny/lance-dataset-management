@@ -66,8 +66,9 @@ V1 intentionally uses two tables:
 
 - `datasets`: one row per managed revision, containing registration, retention,
   cost, and lifecycle metadata.
-- `reconciliation_tasks`: one durable deletion workflow per managed revision,
-  containing scheduling, lease expiration, terminal status, and result state.
+- `reconciliation_tasks`: at most one durable deletion workflow per managed
+  revision, containing scheduling, lease expiration, terminal status, and
+  result state. Forever-retained revisions have no task.
 
 The canonical SQLite DDL is
 [`migrations/sqlite/0001_initial.sql`](../migrations/sqlite/0001_initial.sql).
@@ -100,9 +101,9 @@ S3-compatible URI.
 - Local always returns zero.
 
 The manager, rather than the caller, calculates cost from Lance-reported storage
-bytes. Each stored estimate includes provider, input bytes, monthly micro-USD,
-and estimator/pricing version. Rates are configuration, not source-code
-constants.
+bytes. The provider is used only to select an estimator during registration;
+it is not persisted. Each stored estimate contains storage bytes and monthly
+micro-USD. Rates are configuration, not source-code constants.
 
 `storage_bytes` is also presented directly in the list and detail UI as the
 overall size of the managed Lance revision. It is the total size reported for
@@ -110,15 +111,22 @@ that revision, not only the incremental bytes introduced by that version.
 
 ## Retention
 
-Retention is stored as whole seconds, and timestamps are UTC Unix milliseconds:
+Finite retention is stored as whole seconds, and timestamps are UTC Unix
+milliseconds:
 
 ```text
-deletion_at_ms = created_at_ms + retention_seconds * 1000
+deletion_at_ms = creation_timestamp_ms + retention_seconds * 1000
 ```
 
-Updates use optimistic concurrency through `generation`. A retention update
-must supply the current generation; a successful update increments it.
-Reconciliation revalidates that generation before destructive work.
+When both values are absent, the revision is retained forever and no
+reconciliation task is scheduled. Changing between finite and forever retention
+creates or removes the task in the same transaction as the dataset update.
+
+Retention updates compare `expected_update_timestamp_ms` with the current row and are
+accepted only while the revision is `active`. Every successful mutation assigns
+a strictly newer `update_timestamp_ms`; a mismatch is a conflict. Claiming due
+reconciliation work atomically changes the revision to `expired`, after which
+retention can no longer be changed.
 
 ## Reconciliation
 
@@ -133,6 +141,10 @@ scheduled -> leased -> succeeded
 V1 does not automatically retry failed or GC-blocked tasks. A retry and backoff
 policy is deferred.
 
+`gc_pending` means the revision has expired, but physical cleanup is blocked by
+a safety precondition such as a child branch, tag, advanced branch head, or
+another active managed revision. No destructive operation is performed.
+
 V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
 the expected cleanup duration. It does not use lease owners, fencing tokens, or
 renewal. The initial deployment therefore runs one reconciler replica.
@@ -144,7 +156,7 @@ V1 deletes only when all of these remain true immediately before execution:
 - The branch has no child branches.
 - No Lance tag references the target.
 - Every managed revision on the branch is expired.
-- The dataset generation still matches and the task lease has not expired.
+- The task lease has not expired.
 
 The operation deletes the entire leaf branch through Lance. V1 does not delete
 an isolated head version while retaining that branch, use force deletion, or

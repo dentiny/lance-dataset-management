@@ -12,22 +12,22 @@ pub enum DatasetState {
 pub struct DatasetRevision {
     pub key: LanceDatasetVersionId,
     pub root_uri: String,
-    pub created_at: TimestampMillis,
+    pub creation_timestamp: TimestampMillis,
     pub creator: String,
     pub pipeline_name: Option<String>,
-    pub retention: RetentionSeconds,
-    pub deletion_at: TimestampMillis,
+    /// `None` means the revision is retained forever.
+    pub retention: Option<RetentionSeconds>,
+    pub deletion_at: Option<TimestampMillis>,
     pub cost_estimate: CostEstimate,
     pub state: DatasetState,
-    pub generation: u64,
     pub registered_at: TimestampMillis,
-    pub updated_at: TimestampMillis,
+    pub update_timestamp: TimestampMillis,
     pub actually_deleted_at: Option<TimestampMillis>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SortField {
-    CreatedAt,
+    CreationTimestamp,
     DeletionAt,
     EstimatedMonthlyCost,
 }
