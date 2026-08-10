@@ -12,7 +12,8 @@
 ## Deferred V1 core hardening
 
 - [ ] Build release containers for the manager and reconciler
-- [ ] Validate configuration and graceful signal handling
+- [ ] Validate production configuration at startup
+- [ ] Add graceful reconciler shutdown and queue draining
 - [ ] Add health probes, structured logs, and operational metrics
 - [ ] Document and test SQLite backup, restore, and migration procedures
 - [ ] Package a single-replica Kubernetes deployment with persistent storage

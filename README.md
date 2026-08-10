@@ -71,6 +71,6 @@ The worker performs normal Lance branch deletion. Poll interval, lease duration,
 cleanup timeout, connection count, and concurrency are configurable through
 the `DATASET_RECONCILER_*` environment variables used in `apps/reconciler`.
 Concurrency defaults to 256 workers and is capped at 256; the worker claims
-only enough tasks to fill currently available capacity. The polling interval
-defaults to and is bounded below by 300 seconds. Cleanup timeout defaults to 30
-seconds via `DATASET_RECONCILER_CLEANUP_TIMEOUT_MS`.
+at most 256 tasks per scan and passes them through a bounded queue. The polling
+interval defaults to and is bounded below by 300 seconds. Cleanup timeout
+defaults to 30 seconds via `DATASET_RECONCILER_CLEANUP_TIMEOUT_MS`.

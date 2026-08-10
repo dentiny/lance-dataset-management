@@ -98,21 +98,17 @@ The controller repeatedly performs the following operation:
 
 1. Read the current time from the injected clock.
 2. Calculate `lease_until = now + lease_duration`.
-3. Calculate available capacity as `worker_count - in_flight`.
-4. Ask `MetadataRepository::claim_tasks` for at most that available capacity.
-5. Start every returned task immediately.
-6. Refill a worker slot as soon as its task finishes instead of waiting for
-   other in-flight tasks.
-7. When capacity remains but no task is available, wait for an in-flight task,
-   the polling interval, or shutdown.
+3. Ask `MetadataRepository::claim_tasks` for at most `worker_count` tasks.
+4. Put each claimed task into a bounded in-memory queue.
+5. Sleep for `poll_interval`, then scan again.
 
 `worker_count` defaults to 256 and is constrained to the range `1..=256`. The
-claim limit and execution limit are therefore always the same, and the
-controller never leases work that has no local worker capacity.
+claim limit, queue capacity, and execution concurrency use this same value.
+Workers continuously receive tasks from the queue and execute up to
+`worker_count` cleanup futures concurrently.
 
 The polling interval defaults to 300 seconds and cannot be configured below
-300 seconds. Worker slots are still refilled immediately when in-flight work
-finishes; the interval controls scans when capacity exists but no work is due.
+300 seconds.
 
 The repository, not the controller, defines claim atomicity. A claim selects:
 
@@ -123,7 +119,8 @@ The repository, not the controller, defines claim atomicity. A claim selects:
 The selected rows are updated to `leased` before they are returned. Competing
 database connections therefore cannot claim the same available task.
 
-Shutdown stops new claims, drains in-flight work, and then exits.
+The reconciler is currently designed to run indefinitely. Graceful shutdown
+and queue draining are deferred.
 
 ## Execution and deletion
 

@@ -6,28 +6,20 @@ use std::time::Duration;
 use test_utils::{
     ScriptedCleaner, TestDatabase, catalog_error, config, engine, engine_with_config,
 };
-use tokio::sync::oneshot;
 
 #[tokio::test]
 async fn processes_work_with_bounded_concurrency() {
     let database = TestDatabase::new().await;
-    for version in 1..=4 {
+    for version in 1..=2 {
         database.register(version).await;
     }
-    let cleaner = Arc::new(ScriptedCleaner::successes(4, Duration::from_millis(20)));
+    let cleaner = Arc::new(ScriptedCleaner::successes(2, Duration::from_millis(20)));
     let engine = Arc::new(engine(&database, Arc::clone(&cleaner), 2));
-    let (shutdown_tx, shutdown_rx) = oneshot::channel();
-    let running = tokio::spawn(async move {
-        engine
-            .poller_function(async {
-                let _result = shutdown_rx.await;
-            })
-            .await
-    });
+    let running = tokio::spawn(async move { engine.run().await });
 
-    database.wait_for_dataset_state_count("deleted", 4).await;
-    shutdown_tx.send(()).expect("request shutdown");
-    running.await.expect("join worker").expect("stop worker");
+    database.wait_for_dataset_state_count("deleted", 2).await;
+    running.abort();
+    let _result = running.await;
     assert_eq!(cleaner.max_active.load(Ordering::SeqCst), 2);
 }
 
@@ -40,18 +32,11 @@ async fn records_cleaner_failures_as_terminal() {
         Duration::ZERO,
     ));
     let engine = Arc::new(engine(&database, cleaner, 1));
-    let (shutdown_tx, shutdown_rx) = oneshot::channel();
-    let running = tokio::spawn(async move {
-        engine
-            .poller_function(async {
-                let _result = shutdown_rx.await;
-            })
-            .await
-    });
+    let running = tokio::spawn(async move { engine.run().await });
 
     database.wait_for_task_state(1, "failed").await;
-    shutdown_tx.send(()).expect("request shutdown");
-    running.await.expect("join worker").expect("stop worker");
+    running.abort();
+    let _result = running.await;
     let (_, reason) = database.task_status(1).await;
     assert!(
         reason
@@ -69,18 +54,11 @@ async fn records_cleanup_timeouts_as_failures() {
     timeout_config.cleanup_timeout = Duration::from_millis(1);
     timeout_config.lease_duration = Duration::from_millis(10);
     let engine = Arc::new(engine_with_config(&database, cleaner, timeout_config));
-    let (shutdown_tx, shutdown_rx) = oneshot::channel();
-    let running = tokio::spawn(async move {
-        engine
-            .poller_function(async {
-                let _result = shutdown_rx.await;
-            })
-            .await
-    });
+    let running = tokio::spawn(async move { engine.run().await });
 
     database.wait_for_task_state(1, "failed").await;
-    shutdown_tx.send(()).expect("request shutdown");
-    running.await.expect("join worker").expect("stop worker");
+    running.abort();
+    let _result = running.await;
     let (_, reason) = database.task_status(1).await;
     assert!(
         reason

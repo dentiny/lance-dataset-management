@@ -6,10 +6,9 @@ use dataset_manager_catalog::{
 };
 use dataset_manager_domain::{LanceDatasetVersionId, ReconciliationTask, TimestampMillis};
 use futures::StreamExt;
-use futures::stream::FuturesUnordered;
-use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::mpsc::{Receiver, Sender};
 
 /// Supplies timestamps at every lease and terminal-recording boundary.
 pub trait Clock: Send + Sync {
@@ -65,80 +64,38 @@ impl ReconciliationEngine {
         })
     }
 
-    /// Polls until shutdown. Shutdown stops new claims and drains the currently
-    /// claimed batch before returning.
+    /// Runs the poller and worker pool indefinitely.
     ///
     /// # Errors
     ///
-    /// Returns the first polling or terminal-recording error.
-    pub async fn poller_function<F>(&self, shutdown: F) -> CatalogResult<()>
-    where
-        F: Future<Output = ()> + Send,
-    {
-        tokio::pin!(shutdown);
-        let mut work = FuturesUnordered::new();
-        let worker_count = usize::from(self.config.max_concurrency);
-        let mut first_error = None;
+    /// Returns when polling, queueing, or terminal recording fails.
+    pub async fn run(&self) -> CatalogResult<()> {
+        let (sender, receiver) =
+            tokio::sync::mpsc::channel(usize::from(self.config.max_concurrency));
+        tokio::try_join!(self.poller_function(sender), self.worker_function(receiver))?;
+        Ok(())
+    }
 
-        'poll: loop {
-            let available = worker_count - work.len();
-            if available > 0 {
-                let claim_limit = u16::try_from(available)
-                    .map_err(|_| invalid_input("available worker capacity exceeds u16"))?;
-                let claim = tokio::select! {
-                    biased;
-                    () = &mut shutdown => break 'poll,
-                    result = self.claim_tasks(claim_limit) => result,
-                };
-                match claim {
-                    Ok(tasks) => {
-                        work.extend(tasks.into_iter().map(|task| self.worker_function(task)))
-                    }
-                    Err(error) => {
-                        first_error = Some(error);
-                        break;
-                    }
-                }
+    async fn poller_function(&self, sender: Sender<ReconciliationTask>) -> CatalogResult<()> {
+        loop {
+            for task in self.claim_tasks(self.config.max_concurrency).await? {
+                sender.send(task).await.map_err(|_| queue_closed())?;
             }
-
-            if work.is_empty() {
-                tokio::select! {
-                    biased;
-                    () = &mut shutdown => break,
-                    () = tokio::time::sleep(self.config.poll_interval) => {}
-                }
-            } else if work.len() == worker_count {
-                let outcome = tokio::select! {
-                    biased;
-                    () = &mut shutdown => break,
-                    outcome = work.next() => outcome,
-                };
-                if let Some(Err(error)) = outcome {
-                    first_error = Some(error);
-                    break;
-                }
-            } else {
-                let outcome = tokio::select! {
-                    biased;
-                    () = &mut shutdown => break,
-                    outcome = work.next() => outcome,
-                    () = tokio::time::sleep(self.config.poll_interval) => None,
-                };
-                if let Some(Err(error)) = outcome {
-                    first_error = Some(error);
-                    break;
-                }
-            }
+            tokio::time::sleep(self.config.poll_interval).await;
         }
+    }
 
+    async fn worker_function(&self, receiver: Receiver<ReconciliationTask>) -> CatalogResult<()> {
+        let work = futures::stream::unfold(receiver, |mut receiver| async move {
+            receiver.recv().await.map(|task| (task, receiver))
+        })
+        .map(|task| self.execute_task(task))
+        .buffer_unordered(usize::from(self.config.max_concurrency));
+        tokio::pin!(work);
         while let Some(outcome) = work.next().await {
-            if let Err(error) = outcome {
-                if first_error.is_none() {
-                    first_error = Some(error);
-                }
-            }
+            outcome?;
         }
-        first_error.map_or(Ok(()), Err)
+        Ok(())
     }
 
     async fn claim_tasks(&self, limit: u16) -> CatalogResult<Vec<ReconciliationTask>> {
@@ -153,7 +110,7 @@ impl ReconciliationEngine {
             .await
     }
 
-    async fn worker_function(&self, task: ReconciliationTask) -> CatalogResult<TaskOutcome> {
+    async fn execute_task(&self, task: ReconciliationTask) -> CatalogResult<TaskOutcome> {
         let key = task.key;
         match tokio::time::timeout(self.config.cleanup_timeout, self.cleaner.clean(key.clone()))
             .await
@@ -226,6 +183,13 @@ fn add_duration(timestamp: TimestampMillis, duration: Duration) -> CatalogResult
 fn duration_millis(duration: Duration) -> CatalogResult<i64> {
     i64::try_from(duration.as_millis())
         .map_err(|_| invalid_input("duration exceeds i64 milliseconds"))
+}
+
+fn queue_closed() -> CatalogError {
+    CatalogError {
+        kind: CatalogErrorKind::Storage,
+        message: "reconciliation worker queue closed".to_owned(),
+    }
 }
 
 fn invalid_input(message: &str) -> CatalogError {

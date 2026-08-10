@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             max_concurrency: parse_environment("DATASET_RECONCILER_MAX_CONCURRENCY", 256)?,
         },
     )?;
-    engine.poller_function(shutdown()).await?;
+    engine.run().await?;
     Ok(())
 }
 
@@ -58,8 +58,4 @@ where
     T: std::str::FromStr,
 {
     env::var(name).map_or(Ok(default), |value| value.parse())
-}
-
-async fn shutdown() {
-    let _result = tokio::signal::ctrl_c().await;
 }

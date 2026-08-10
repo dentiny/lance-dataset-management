@@ -12,7 +12,7 @@ dataset-manager-domain = { path = "../../crates/domain" }
 dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }
 dataset-manager-persistence-sqlite = { path = "../../crates/persistence-sqlite" }
 futures = "0.3"
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal", "time"] }
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true

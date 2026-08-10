@@ -47,8 +47,9 @@ editing is unavailable after a revision leaves the active state.
 
 ## M4 — Reconciliation engine
 
-Implement polling, bounded concurrency, long lease timestamps, terminal failure
-recording, shutdown, and crash recovery around a scripted fake cleaner.
+Implement polling, a bounded task queue, bounded concurrency, long lease
+timestamps, terminal failure recording, and crash recovery around a scripted
+fake cleaner.
 
 Success means active leases prevent duplicate claims, retention extension
 prevents deletion, and failures at each work boundary are recorded clearly.
