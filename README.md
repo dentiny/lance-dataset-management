@@ -72,4 +72,5 @@ The worker performs safety-checked normal Lance branch deletion. Poll interval,
 lease duration, expected cleanup duration, connection count, and concurrency
 are configurable through the `DATASET_RECONCILER_*` environment variables used
 in `apps/reconciler`. Concurrency defaults to 256 workers and is capped at 256;
-the worker claims only enough tasks to fill currently available capacity.
+the worker claims only enough tasks to fill currently available capacity. The
+polling interval defaults to and is bounded below by 300 seconds.

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const MAX_WORKER_COUNT: u16 = 256;
+pub const MIN_POLL_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Supplies timestamps at every lease and terminal-recording boundary.
 pub trait Clock: Send + Sync {
@@ -51,11 +52,12 @@ impl ReconcilerConfig {
     ///
     /// # Errors
     ///
-    /// Returns an error for zero values, unrepresentable durations, or a lease
-    /// shorter than ten times the expected cleanup duration.
+    /// Returns an error for fewer than 300 seconds between polls, invalid
+    /// worker counts, unrepresentable durations, or a lease shorter than ten
+    /// times the expected cleanup duration.
     pub fn validate(&self) -> CatalogResult<()> {
-        if self.poll_interval.is_zero() {
-            return Err(invalid_input("poll interval must be greater than zero"));
+        if self.poll_interval < MIN_POLL_INTERVAL {
+            return Err(invalid_input("poll interval must be at least 300 seconds"));
         }
         if self.expected_cleanup_duration.is_zero() {
             return Err(invalid_input(

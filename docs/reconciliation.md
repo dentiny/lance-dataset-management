@@ -113,6 +113,10 @@ The controller repeatedly performs the following operation:
 claim limit and execution limit are therefore always the same, and the
 controller never leases work that has no local worker capacity.
 
+The polling interval defaults to 300 seconds and cannot be configured below
+300 seconds. Worker slots are still refilled immediately when in-flight work
+finishes; the interval controls scans when capacity exists but no work is due.
+
 The repository, not the controller, defines claim atomicity. A claim selects:
 
 - scheduled tasks whose `scheduled_at_ms <= now` while their dataset is

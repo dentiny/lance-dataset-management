@@ -39,7 +39,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         ReconcilerConfig {
             poll_interval: Duration::from_millis(parse_environment(
                 "DATASET_RECONCILER_POLL_INTERVAL_MS",
-                1_000,
+                300_000,
             )?),
             lease_duration: Duration::from_millis(parse_environment(
                 "DATASET_RECONCILER_LEASE_DURATION_MS",

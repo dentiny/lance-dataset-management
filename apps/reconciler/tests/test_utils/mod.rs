@@ -44,7 +44,7 @@ fn engine_with_clock(
 
 pub(crate) fn config(max_concurrency: u16) -> ReconcilerConfig {
     ReconcilerConfig {
-        poll_interval: Duration::from_millis(10),
+        poll_interval: Duration::from_secs(300),
         lease_duration: Duration::from_millis(100),
         expected_cleanup_duration: Duration::from_millis(10),
         max_concurrency,
