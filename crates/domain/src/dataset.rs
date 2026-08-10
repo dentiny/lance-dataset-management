@@ -16,7 +16,7 @@ pub struct DatasetRevision {
     pub pipeline_name: Option<String>,
     /// `None` means the revision is retained forever.
     pub retention: Option<RetentionSeconds>,
-    pub deletion_at: Option<TimestampMillis>,
+    pub pending_deletion_timestamp: Option<TimestampMillis>,
     pub cost_estimate: CostEstimate,
     pub state: DatasetState,
     pub registered_at: TimestampMillis,
@@ -27,7 +27,7 @@ pub struct DatasetRevision {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SortField {
     CreationTimestamp,
-    DeletionAt,
+    PendingDeletionTimestamp,
     EstimatedMonthlyCost,
 }
 

@@ -15,36 +15,41 @@ use sqlx::Row;
 async fn registers_finite_and_forever_revisions() {
     let database = TestDatabase::new(2).await;
 
+    #[rustfmt::skip]
     let finite = database
         .repository
         .register_revision(registration(
-            /* root_uri = */ "file:///datasets/dataset-a",
-            /* branch = */ "feature",
-            /* version = */ 1,
-            /* creation_timestamp = */ 1_000,
-            /* retention_seconds = */ Some(60),
-            /* creator = */ "alice",
-            /* monthly_cost = */ 100,
+            /*root_uri=*/"file:///datasets/dataset-a",
+            /*branch=*/"feature",
+            /*version=*/1,
+            /*creation_timestamp=*/1_000,
+            /*retention_seconds=*/Some(60),
+            /*creator=*/"alice",
+            /*monthly_cost=*/100,
         ))
         .await
         .expect("register finite revision");
-    assert_eq!(finite.deletion_at, Some(TimestampMillis(61_000)));
+    assert_eq!(
+        finite.pending_deletion_timestamp,
+        Some(TimestampMillis(61_000))
+    );
     assert_eq!(finite.state, DatasetState::Active);
 
+    #[rustfmt::skip]
     let forever = database
         .repository
         .register_revision(registration(
-            /* root_uri = */ "file:///datasets/dataset-a",
-            /* branch = */ "main",
-            /* version = */ 2,
-            /* creation_timestamp = */ 2_000,
-            /* retention_seconds = */ None,
-            /* creator = */ "alice",
-            /* monthly_cost = */ 200,
+            /*root_uri=*/"file:///datasets/dataset-a",
+            /*branch=*/"main",
+            /*version=*/2,
+            /*creation_timestamp=*/2_000,
+            /*retention_seconds=*/None,
+            /*creator=*/"alice",
+            /*monthly_cost=*/200,
         ))
         .await
         .expect("register forever revision");
-    assert_eq!(forever.deletion_at, None);
+    assert_eq!(forever.pending_deletion_timestamp, None);
 
     let task_count: i64 = sqlx::query("SELECT COUNT(*) AS count FROM reconciliation_tasks")
         .fetch_one(database.repository.pool())
@@ -69,14 +74,15 @@ async fn registers_finite_and_forever_revisions() {
             .is_none()
     );
 
+    #[rustfmt::skip]
     let duplicate_request = registration(
-        /* root_uri = */ "file:///datasets/dataset-a",
-        /* branch = */ "feature",
-        /* version = */ 1,
-        /* creation_timestamp = */ 1_000,
-        /* retention_seconds = */ Some(60),
-        /* creator = */ "alice",
-        /* monthly_cost = */ 100,
+        /*root_uri=*/"file:///datasets/dataset-a",
+        /*branch=*/"feature",
+        /*version=*/1,
+        /*creation_timestamp=*/1_000,
+        /*retention_seconds=*/Some(60),
+        /*creator=*/"alice",
+        /*monthly_cost=*/100,
     );
     let duplicate = database
         .repository
@@ -89,16 +95,17 @@ async fn registers_finite_and_forever_revisions() {
 #[tokio::test]
 async fn retention_uses_timestamp_cas_and_manages_tasks() {
     let database = TestDatabase::new(2).await;
+    #[rustfmt::skip]
     let revision = database
         .repository
         .register_revision(registration(
-            /* root_uri = */ "file:///datasets/dataset-a",
-            /* branch = */ "feature",
-            /* version = */ 1,
-            /* creation_timestamp = */ 1_000,
-            /* retention_seconds = */ Some(60),
-            /* creator = */ "alice",
-            /* monthly_cost = */ 100,
+            /*root_uri=*/"file:///datasets/dataset-a",
+            /*branch=*/"feature",
+            /*version=*/1,
+            /*creation_timestamp=*/1_000,
+            /*retention_seconds=*/Some(60),
+            /*creator=*/"alice",
+            /*monthly_cost=*/100,
         ))
         .await
         .expect("register revision");
@@ -114,7 +121,7 @@ async fn retention_uses_timestamp_cas_and_manages_tasks() {
         .await
         .expect("retain forever");
     assert_eq!(forever.retention, None);
-    assert_eq!(forever.deletion_at, None);
+    assert_eq!(forever.pending_deletion_timestamp, None);
     assert_eq!(task_count(&database).await, 0);
 
     let finite = database
@@ -127,7 +134,10 @@ async fn retention_uses_timestamp_cas_and_manages_tasks() {
         })
         .await
         .expect("restore finite retention");
-    assert_eq!(finite.deletion_at, Some(TimestampMillis(11_000)));
+    assert_eq!(
+        finite.pending_deletion_timestamp,
+        Some(TimestampMillis(11_000))
+    );
     assert_eq!(task_count(&database).await, 1);
 
     let stale = database
@@ -146,16 +156,17 @@ async fn retention_uses_timestamp_cas_and_manages_tasks() {
 #[tokio::test]
 async fn concurrent_claims_are_exclusive_and_expire_the_dataset() {
     let database = TestDatabase::new(4).await;
+    #[rustfmt::skip]
     let revision = database
         .repository
         .register_revision(registration(
-            /* root_uri = */ "file:///datasets/dataset-a",
-            /* branch = */ "feature",
-            /* version = */ 1,
-            /* creation_timestamp = */ 1_000,
-            /* retention_seconds = */ Some(1),
-            /* creator = */ "alice",
-            /* monthly_cost = */ 100,
+            /*root_uri=*/"file:///datasets/dataset-a",
+            /*branch=*/"feature",
+            /*version=*/1,
+            /*creation_timestamp=*/1_000,
+            /*retention_seconds=*/Some(1),
+            /*creator=*/"alice",
+            /*monthly_cost=*/100,
         ))
         .await
         .expect("register revision");
@@ -216,16 +227,17 @@ async fn concurrent_claims_are_exclusive_and_expire_the_dataset() {
 async fn lists_with_filters_sorts_and_fixed_limit() {
     let database = TestDatabase::new(2).await;
     for version in 1..=55 {
+        #[rustfmt::skip]
         database
             .repository
             .register_revision(registration(
-                /* root_uri = */ "file:///datasets/dataset-a",
-                /* branch = */ "main",
-                /* version = */ version,
-                /* creation_timestamp = */ i64::try_from(version).expect("version") * 1_000,
-                /* retention_seconds = */ if version == 1 { None } else { Some(100) },
-                /* creator = */ if version % 2 == 0 { "alice" } else { "bob" },
-                /* monthly_cost = */ 1_000 - version,
+                /*root_uri=*/"file:///datasets/dataset-a",
+                /*branch=*/"main",
+                /*version=*/version,
+                /*creation_timestamp=*/i64::try_from(version).expect("version") * 1_000,
+                /*retention_seconds=*/if version == 1 { None } else { Some(100) },
+                /*creator=*/if version % 2 == 0 { "alice" } else { "bob" },
+                /*monthly_cost=*/1_000 - version,
             ))
             .await
             .expect("register fixture");
@@ -238,8 +250,8 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
                 creator: None,
                 creation_timestamp_start: None,
                 creation_timestamp_end: None,
-                deletion_at_start: None,
-                deletion_at_end: None,
+                pending_deletion_timestamp_start: None,
+                pending_deletion_timestamp_end: None,
             },
             SortField::CreationTimestamp,
             SortDirection::Descending,
@@ -256,8 +268,8 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
                 creator: Some("alice".to_owned()),
                 creation_timestamp_start: Some(TimestampMillis(10_000)),
                 creation_timestamp_end: Some(TimestampMillis(20_000)),
-                deletion_at_start: None,
-                deletion_at_end: None,
+                pending_deletion_timestamp_start: None,
+                pending_deletion_timestamp_end: None,
             },
             SortField::EstimatedMonthlyCost,
             SortDirection::Ascending,
@@ -276,15 +288,19 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
                 creator: None,
                 creation_timestamp_start: None,
                 creation_timestamp_end: None,
-                deletion_at_start: Some(TimestampMillis(0)),
-                deletion_at_end: None,
+                pending_deletion_timestamp_start: Some(TimestampMillis(0)),
+                pending_deletion_timestamp_end: None,
             },
-            SortField::DeletionAt,
+            SortField::PendingDeletionTimestamp,
             SortDirection::Ascending,
         ))
         .await
         .expect("list finite revisions");
-    assert!(finite.iter().all(|revision| revision.deletion_at.is_some()));
+    assert!(
+        finite
+            .iter()
+            .all(|revision| revision.pending_deletion_timestamp.is_some())
+    );
 }
 
 fn key(root_uri: &str, branch: &str, version: u64) -> LanceDatasetVersionId {

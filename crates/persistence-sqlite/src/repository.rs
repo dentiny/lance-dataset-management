@@ -25,15 +25,16 @@ impl MetadataRepository for SqliteMetadataRepository {
                 "estimated monthly cost",
             )?;
             let retention_seconds = optional_sqlite_integer(request.retention, "retention")?;
-            let deletion_at = deletion_timestamp(request.creation_timestamp, request.retention)?;
+            let pending_deletion_timestamp =
+                pending_deletion_timestamp(request.creation_timestamp, request.retention)?;
 
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
             sqlx::query(
                 "INSERT INTO datasets (
                     root_uri, branch, version, creation_timestamp_ms, creator,
-                    pipeline_name, retention_seconds, deletion_at_ms, storage_bytes,
-                    estimated_monthly_cost_microusd, state, registered_at_ms,
-                    update_timestamp_ms
+                    pipeline_name, retention_seconds, pending_deletion_timestamp,
+                    storage_bytes, estimated_monthly_cost_microusd, state,
+                    registered_at_ms, update_timestamp_ms
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
             )
             .bind(&request.root_uri)
@@ -43,7 +44,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             .bind(&request.creator)
             .bind(&request.pipeline_name)
             .bind(retention_seconds)
-            .bind(deletion_at.map(|timestamp| timestamp.0))
+            .bind(pending_deletion_timestamp.map(|timestamp| timestamp.0))
             .bind(storage_bytes)
             .bind(monthly_cost)
             .bind(request.registered_at.0)
@@ -52,7 +53,11 @@ impl MetadataRepository for SqliteMetadataRepository {
             .await
             .map_err(storage_error)?;
 
-            if let Some(scheduled_at) = deletion_at {
+            // The task table uses the same (root_uri, branch, version) primary
+            // key as the dataset row, so one revision can have at most one
+            // cleanup task. This insert shares the registration transaction,
+            // making a duplicate task fail and roll back the whole operation.
+            if let Some(scheduled_at) = pending_deletion_timestamp {
                 sqlx::query(
                     "INSERT INTO reconciliation_tasks (
                         root_uri, branch, version, state, scheduled_at_ms,
@@ -81,7 +86,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                 creator: request.creator,
                 pipeline_name: request.pipeline_name,
                 retention: request.retention,
-                deletion_at,
+                pending_deletion_timestamp,
                 cost_estimate: request.cost_estimate,
                 state: DatasetState::Active,
                 registered_at: request.registered_at,
@@ -152,7 +157,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             let update = format!(
                 "UPDATE datasets
                  SET retention_seconds = ?,
-                     deletion_at_ms = CASE
+                     pending_deletion_timestamp = CASE
                          WHEN ? IS NULL THEN NULL
                          ELSE creation_timestamp_ms + ? * 1000
                      END,
@@ -179,7 +184,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             };
             let revision = dataset_revision(&row)?;
 
-            if let Some(scheduled_at) = revision.deletion_at {
+            if let Some(scheduled_at) = revision.pending_deletion_timestamp {
                 sqlx::query(
                     "INSERT INTO reconciliation_tasks (
                         root_uri, branch, version, state, scheduled_at_ms,
@@ -398,11 +403,15 @@ fn push_filters(builder: &mut QueryBuilder<'_, Sqlite>, filter: RevisionFilter) 
             .push(" AND creation_timestamp_ms <= ")
             .push_bind(end.0);
     }
-    if let Some(start) = filter.deletion_at_start {
-        builder.push(" AND deletion_at_ms >= ").push_bind(start.0);
+    if let Some(start) = filter.pending_deletion_timestamp_start {
+        builder
+            .push(" AND pending_deletion_timestamp >= ")
+            .push_bind(start.0);
     }
-    if let Some(end) = filter.deletion_at_end {
-        builder.push(" AND deletion_at_ms <= ").push_bind(end.0);
+    if let Some(end) = filter.pending_deletion_timestamp_end {
+        builder
+            .push(" AND pending_deletion_timestamp <= ")
+            .push_bind(end.0);
     }
 }
 
@@ -415,8 +424,8 @@ fn push_order(builder: &mut QueryBuilder<'_, Sqlite>, sort: SortField, direction
         SortField::CreationTimestamp => {
             builder.push(" ORDER BY creation_timestamp_ms");
         }
-        SortField::DeletionAt => {
-            builder.push(" ORDER BY deletion_at_ms");
+        SortField::PendingDeletionTimestamp => {
+            builder.push(" ORDER BY pending_deletion_timestamp");
         }
         SortField::EstimatedMonthlyCost => {
             builder.push(" ORDER BY estimated_monthly_cost_microusd");
@@ -487,7 +496,7 @@ async fn transition_task(
     }
 }
 
-fn deletion_timestamp(
+fn pending_deletion_timestamp(
     creation_timestamp: TimestampMillis,
     retention: Option<RetentionSeconds>,
 ) -> CatalogResult<Option<TimestampMillis>> {
@@ -498,7 +507,7 @@ fn deletion_timestamp(
             i64::try_from(timestamp).map(TimestampMillis).map_err(|_| {
                 catalog_error(
                     CatalogErrorKind::InvalidInput,
-                    "retention produces a deletion timestamp outside the SQLite range",
+                    "retention produces a pending deletion timestamp outside the SQLite range",
                 )
             })
         })

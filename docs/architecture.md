@@ -119,7 +119,7 @@ Finite retention is stored as whole seconds, and timestamps are UTC Unix
 milliseconds:
 
 ```text
-deletion_at_ms = creation_timestamp_ms + retention_seconds * 1000
+pending_deletion_timestamp = creation_timestamp_ms + retention_seconds * 1000
 ```
 
 When both values are absent, the revision is retained forever and no

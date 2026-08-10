@@ -45,7 +45,7 @@ message DatasetRevision {
   optional string pipeline_name = 4;
   // Both fields are absent when the revision is retained forever.
   optional uint64 retention_seconds = 5;
-  optional int64 deletion_at_ms = 6;
+  optional int64 pending_deletion_timestamp_ms = 6;
   uint64 estimated_monthly_cost_microusd = 7;
   DatasetState state = 8;
   int64 registered_at_ms = 9;
@@ -75,7 +75,7 @@ message RegisterRevisionResponse {
 enum RevisionSortField {
   REVISION_SORT_FIELD_UNSPECIFIED = 0;
   REVISION_SORT_FIELD_CREATION_TIMESTAMP = 1;
-  REVISION_SORT_FIELD_DELETION_AT = 2;
+  REVISION_SORT_FIELD_PENDING_DELETION_TIMESTAMP = 2;
   REVISION_SORT_FIELD_ESTIMATED_MONTHLY_COST = 3;
 }
 
@@ -89,8 +89,8 @@ message ListRevisionsRequest {
   optional string creator = 1;
   optional int64 creation_timestamp_start_ms = 2;
   optional int64 creation_timestamp_end_ms = 3;
-  optional int64 deletion_at_start_ms = 4;
-  optional int64 deletion_at_end_ms = 5;
+  optional int64 pending_deletion_timestamp_start_ms = 4;
+  optional int64 pending_deletion_timestamp_end_ms = 5;
   RevisionSortField sort = 6;
   SortDirection direction = 7;
 }

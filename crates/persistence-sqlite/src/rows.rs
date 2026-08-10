@@ -9,7 +9,7 @@ use sqlx::sqlite::SqliteRow;
 
 pub(crate) const DATASET_COLUMNS: &str = "
     root_uri, branch, version, creation_timestamp_ms, creator,
-    pipeline_name, retention_seconds, deletion_at_ms, storage_bytes,
+    pipeline_name, retention_seconds, pending_deletion_timestamp, storage_bytes,
     estimated_monthly_cost_microusd, state, registered_at_ms,
     update_timestamp_ms, actually_deleted_at_ms
 ";
@@ -33,7 +33,8 @@ pub(crate) fn dataset_revision(row: &SqliteRow) -> CatalogResult<DatasetRevision
         creator: required_text(row, "creator")?,
         pipeline_name: optional_text(row, "pipeline_name")?,
         retention: optional_u64(row, "retention_seconds")?.map(RetentionSeconds),
-        deletion_at: optional_i64(row, "deletion_at_ms")?.map(TimestampMillis),
+        pending_deletion_timestamp: optional_i64(row, "pending_deletion_timestamp")?
+            .map(TimestampMillis),
         cost_estimate: CostEstimate {
             storage_bytes: required_u64(row, "storage_bytes")?,
             monthly_cost: MicroUsd(required_u64(row, "estimated_monthly_cost_microusd")?),

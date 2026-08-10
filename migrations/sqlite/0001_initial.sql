@@ -13,7 +13,7 @@ CREATE TABLE datasets (
 
     -- Both NULL means retain forever.
     retention_seconds INTEGER,
-    deletion_at_ms INTEGER,
+    pending_deletion_timestamp INTEGER,
 
     storage_bytes INTEGER NOT NULL,
     estimated_monthly_cost_microusd INTEGER NOT NULL,
@@ -34,11 +34,11 @@ CREATE TABLE datasets (
     CHECK (
         (
             retention_seconds IS NULL AND
-            deletion_at_ms IS NULL
+            pending_deletion_timestamp IS NULL
         ) OR (
             retention_seconds IS NOT NULL AND
-            deletion_at_ms IS NOT NULL AND
-            deletion_at_ms =
+            pending_deletion_timestamp IS NOT NULL AND
+            pending_deletion_timestamp =
                 creation_timestamp_ms + retention_seconds * 1000
         )
     ),
@@ -92,36 +92,15 @@ ON datasets (
     version DESC
 );
 
-CREATE INDEX idx_datasets_creator_recent
-ON datasets (
-    creator,
-    creation_timestamp_ms DESC,
-    root_uri,
-    branch,
-    version DESC
-);
+CREATE INDEX idx_datasets_creator
+ON datasets (creator);
 
-CREATE INDEX idx_datasets_deletion
-ON datasets (
-    deletion_at_ms DESC,
-    root_uri,
-    branch,
-    version DESC
-);
+CREATE INDEX idx_datasets_pending_deletion
+ON datasets (pending_deletion_timestamp);
 
 CREATE INDEX idx_datasets_cost
-ON datasets (
-    estimated_monthly_cost_microusd DESC,
-    root_uri,
-    branch,
-    version DESC
-);
+ON datasets (estimated_monthly_cost_microusd);
 
 CREATE INDEX idx_reconciliation_runnable
-ON reconciliation_tasks (
-    scheduled_at_ms,
-    root_uri,
-    branch,
-    version
-)
+ON reconciliation_tasks (scheduled_at_ms)
 WHERE state = 'scheduled';
