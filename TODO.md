@@ -4,9 +4,9 @@
 
 - [x] M0: freeze architecture, gRPC contract, Rust SDK, and component boundaries
 - [x] M1: implement the SQLite catalog and repository contract tests
-- [ ] M2: implement the tonic gRPC catalog service and read-only Lance inspection
+- [x] M2: implement the tonic gRPC catalog service and read-only Lance inspection
 - [ ] M3: implement the server-rendered management UI
-- [ ] M4: implement lease-safe reconciliation with a fake cleaner
+- [x] M4: implement lease-safe reconciliation with a fake cleaner
 - [ ] M5: implement conservative Lance leaf-branch deletion
 
 ## Deferred V1 core hardening
@@ -42,6 +42,7 @@ enabled as part of M1. It is not part of the M0–M5 delivery plan.
 ## Deferred capabilities
 
 - [ ] Add configurable page size and keyset pagination to revision listing
+- [ ] Add partitioned reconciliation scans so workers poll disjoint deletion candidates
 - [ ] Expose Lance branch ancestry in the revision detail API and UI
 - [ ] Add automatic reconciliation retries with backoff and retry limits
 - [ ] Define retention and pruning for terminal reconciliation tasks without losing blocked/failure status

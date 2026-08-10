@@ -29,13 +29,18 @@ impl MetadataRepository for SqliteMetadataRepository {
                 pending_deletion_timestamp(request.creation_timestamp, request.retention)?;
 
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
-            sqlx::query(
+            let result = sqlx::query(
                 "INSERT INTO datasets (
                     root_uri, branch, version, creation_timestamp_ms, creator,
                     pipeline_name, retention_seconds, pending_deletion_timestamp,
                     storage_bytes, estimated_monthly_cost_microusd, state,
                     registered_at_ms, update_timestamp_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+                )
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM reconciliation_tasks
+                    WHERE root_uri = ? AND branch = ? AND state = 'leased'
+                )",
             )
             .bind(&request.root_uri)
             .bind(request.branch.as_str())
@@ -49,9 +54,17 @@ impl MetadataRepository for SqliteMetadataRepository {
             .bind(monthly_cost)
             .bind(request.registered_at.0)
             .bind(request.registered_at.0)
+            .bind(&request.root_uri)
+            .bind(request.branch.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
+            if result.rows_affected() == 0 {
+                return Err(catalog_error(
+                    CatalogErrorKind::FailedPrecondition,
+                    "cannot register a revision while branch cleanup is leased",
+                ));
+            }
 
             // The task table uses the same (root_uri, branch, version) primary
             // key as the dataset row, so one revision can have at most one
@@ -113,6 +126,25 @@ impl MetadataRepository for SqliteMetadataRepository {
                 .await
                 .map_err(storage_error)?;
             row.as_ref().map(dataset_revision).transpose()
+        })
+    }
+
+    fn has_active_revisions_on_branch(
+        &self,
+        key: LanceDatasetVersionId,
+    ) -> BoxFuture<'_, CatalogResult<bool>> {
+        Box::pin(async move {
+            sqlx::query_scalar(
+                "SELECT EXISTS(
+                    SELECT 1 FROM datasets
+                    WHERE root_uri = ? AND branch = ? AND state = 'active'
+                )",
+            )
+            .bind(key.root_uri)
+            .bind(key.branch.as_str())
+            .fetch_one(&self.pool)
+            .await
+            .map_err(storage_error)
         })
     }
 
@@ -261,9 +293,15 @@ impl MetadataRepository for SqliteMetadataRepository {
                     SELECT tasks.root_uri, tasks.branch, tasks.version
                     FROM reconciliation_tasks AS tasks
                     JOIN datasets USING (root_uri, branch, version)
-                    WHERE tasks.state = 'scheduled'
-                      AND tasks.scheduled_at_ms <= ?
-                      AND datasets.state = 'active'
+                    WHERE (
+                        tasks.state = 'scheduled'
+                        AND tasks.scheduled_at_ms <= ?
+                        AND datasets.state = 'active'
+                    ) OR (
+                        tasks.state = 'leased'
+                        AND tasks.lease_until_ms < ?
+                        AND datasets.state = 'expired'
+                    )
                     ORDER BY tasks.scheduled_at_ms, tasks.root_uri,
                              tasks.branch, tasks.version
                     LIMIT ?
@@ -278,6 +316,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                 RETURNING {TASK_COLUMNS}"
             );
             let rows = sqlx::query(&claim)
+                .bind(request.now.0)
                 .bind(request.now.0)
                 .bind(i64::from(request.limit))
                 .bind(request.lease_until.0)
@@ -297,7 +336,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             });
 
             for task in &tasks {
-                let result = sqlx::query(
+                sqlx::query(
                     "UPDATE datasets
                      SET state = 'expired',
                          update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
@@ -311,12 +350,6 @@ impl MetadataRepository for SqliteMetadataRepository {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
-                if result.rows_affected() != 1 {
-                    return Err(catalog_error(
-                        CatalogErrorKind::Storage,
-                        "claimed task did not have one active dataset",
-                    ));
-                }
             }
 
             transaction.commit().await.map_err(storage_error)?;
@@ -335,15 +368,6 @@ impl MetadataRepository for SqliteMetadataRepository {
             )
             .await
         })
-    }
-
-    fn mark_gc_pending(
-        &self,
-        key: LanceDatasetVersionId,
-        reason: String,
-        now: TimestampMillis,
-    ) -> BoxFuture<'_, CatalogResult<()>> {
-        Box::pin(async move { transition_task(&self.pool, &key, "gc_pending", &reason, now).await })
     }
 
     fn complete_task(&self, request: CompleteTask) -> BoxFuture<'_, CatalogResult<()>> {

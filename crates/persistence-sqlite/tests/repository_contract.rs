@@ -145,6 +145,18 @@ async fn claims_are_exclusive_and_complete_atomically() {
         .expect("revision exists");
     assert_eq!(expired.state, DatasetState::Expired);
 
+    let registration_during_cleanup = database
+        .repository
+        .register_revision(get_registration_request(
+            /*root_uri=*/ ROOT_URI, /*branch=*/ "feature", /*version=*/ 2,
+        ))
+        .await
+        .expect_err("leased branch rejects registration");
+    assert_eq!(
+        registration_during_cleanup.kind,
+        CatalogErrorKind::FailedPrecondition
+    );
+
     let update = database
         .repository
         .update_retention(UpdateRetention {
@@ -157,12 +169,35 @@ async fn claims_are_exclusive_and_complete_atomically() {
         .expect_err("expired revision cannot change retention");
     assert_eq!(update.kind, CatalogErrorKind::FailedPrecondition);
 
+    let still_leased = database
+        .repository
+        .claim_tasks(ClaimTasks {
+            now: TimestampMillis(12_000),
+            lease_until: TimestampMillis(22_000),
+            limit: 1,
+        })
+        .await
+        .expect("claim at lease deadline");
+    assert!(still_leased.is_empty());
+
+    let recovered = database
+        .repository
+        .claim_tasks(ClaimTasks {
+            now: TimestampMillis(12_001),
+            lease_until: TimestampMillis(22_001),
+            limit: 1,
+        })
+        .await
+        .expect("recover expired lease");
+    assert_eq!(recovered.len(), 1);
+    assert_eq!(recovered[0].key, revision.key);
+
     database
         .repository
         .complete_task(CompleteTask {
             key: revision.key.clone(),
             result_json: r#"{"deleted":true}"#.to_owned(),
-            actually_deleted_at: TimestampMillis(4_000),
+            actually_deleted_at: TimestampMillis(13_000),
         })
         .await
         .expect("complete task");
@@ -173,7 +208,7 @@ async fn claims_are_exclusive_and_complete_atomically() {
         .expect("get revision")
         .expect("revision exists");
     assert_eq!(deleted.state, DatasetState::Deleted);
-    assert_eq!(deleted.actually_deleted_at, Some(TimestampMillis(4_000)));
+    assert_eq!(deleted.actually_deleted_at, Some(TimestampMillis(13_000)));
 }
 
 #[tokio::test]

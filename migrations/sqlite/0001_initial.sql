@@ -56,7 +56,6 @@ CREATE TABLE reconciliation_tasks (
         CHECK (state IN (
             'scheduled',
             'leased',
-            'gc_pending',
             'succeeded',
             'failed'
         )),
@@ -104,3 +103,7 @@ ON datasets (estimated_monthly_cost_microusd);
 CREATE INDEX idx_reconciliation_runnable
 ON reconciliation_tasks (scheduled_at_ms)
 WHERE state = 'scheduled';
+
+CREATE INDEX idx_reconciliation_expired_leases
+ON reconciliation_tasks (lease_until_ms)
+WHERE state = 'leased';

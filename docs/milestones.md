@@ -60,4 +60,4 @@ non-head versions, child branches, tags, active managed revisions, and topology
 changes. External-root shallow clones remain unsupported.
 
 Success means only an eligible expired leaf branch is deleted, blocked branches
-move to `gc_pending`, and force deletion is never used.
+fail with a retained status reason, and force deletion is never used.

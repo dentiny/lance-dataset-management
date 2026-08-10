@@ -5,9 +5,10 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestones 0 through 2 provide the contracts, tested on-disk `SQLite`
-repository, read-only Lance inspection, and tonic gRPC catalog service. The UI
-and reconciliation worker are implemented in later milestones.
+Milestones 0 through 2, 4, and 5 provide the contracts, tested on-disk `SQLite`
+repository, tonic gRPC catalog service, lease-safe reconciliation, and
+safety-checked Lance leaf-branch deletion. The management UI remains later
+work.
 
 ## Workspace
 
@@ -35,6 +36,7 @@ per revision; forever-retained revisions have no task.
 ## Design documents
 
 - [Initial architecture](docs/architecture.md)
+- [Reconciliation design](docs/reconciliation.md)
 - [V1 gRPC contract](docs/api-v1.md)
 - [Delivery milestones](docs/milestones.md)
 - [Roadmap and deferred work](TODO.md)
@@ -58,3 +60,16 @@ The service listens on `127.0.0.1:50051` by default. Set
 `DATASET_MANAGER_ADDRESS` to change it. Crusoe and Oracle registration are
 enabled when `CRUSOE_MONTHLY_MICRO_USD_PER_GIB` and
 `ORACLE_MONTHLY_MICRO_USD_PER_GIB` are configured, respectively.
+
+Run the reconciler against the same database:
+
+```sh
+DATASET_MANAGER_DATABASE_URL=sqlite://dataset-manager.db \
+cargo run -p dataset-reconciler
+```
+
+The worker performs safety-checked normal Lance branch deletion. Poll interval,
+lease duration, expected cleanup duration, connection count, and concurrency
+are configurable through the `DATASET_RECONCILER_*` environment variables used
+in `apps/reconciler`. Concurrency defaults to 256 workers and is capped at 256;
+the worker claims only enough tasks to fill currently available capacity.

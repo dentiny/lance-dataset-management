@@ -2013,6 +2013,10 @@ dependencies = [
  "dataset-manager-domain",
  "dataset-manager-lance-adapter",
  "dataset-manager-persistence-sqlite",
+ "futures",
+ "sqlx",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

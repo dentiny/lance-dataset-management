@@ -134,38 +134,40 @@ retention can no longer be changed.
 
 ## Reconciliation
 
+The controller/executor flow, logical schema, polling query, database write
+ownership, deletion checks, and recovery behavior are specified in
+[`reconciliation.md`](reconciliation.md).
+
 Task states are:
 
 ```text
 scheduled -> leased -> succeeded
-                 |---> gc_pending
                  `---> failed
 ```
 
-V1 does not automatically retry failed or GC-blocked tasks. A retry and backoff
-policy is deferred.
-
-`gc_pending` means the revision has expired, but physical cleanup is blocked by
-a safety precondition such as a child branch, tag, advanced branch head, or
-another active managed revision. No destructive operation is performed.
+V1 records safety blocks and operational errors as failed tasks with a status
+reason. It does not automatically retry failures; a retry and backoff policy is
+deferred.
 
 V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
 the expected cleanup duration. It does not use lease owners, fencing tokens, or
-renewal. The initial deployment therefore runs one reconciler replica.
+renewal. Work whose process stops before recording a terminal outcome remains
+leased until that deadline, after which another poll can reclaim it. The
+initial deployment therefore runs one reconciler replica.
 
 V1 deletes only when all of these remain true immediately before execution:
 
 - The branch is not `main`.
 - The target version is the branch head.
 - The branch has no child branches.
-- No Lance tag references the target.
+- No Lance tag references any version on the target branch.
 - Every managed revision on the branch is expired.
 - The task lease has not expired.
 
 The operation deletes the entire leaf branch through Lance. V1 does not delete
 an isolated head version while retaining that branch, use force deletion, or
 support external-root shallow clones. Failed topology checks move the task to
-`gc_pending`.
+`failed` without performing a destructive operation.
 
 ## Lineage
 
