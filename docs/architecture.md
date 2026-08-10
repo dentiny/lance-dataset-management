@@ -35,7 +35,7 @@ crates/client-sdk
   supported Rust client around the generated gRPC stub
 
 apps/reconciler
-  polling, leases, retries, cleanup orchestration
+  polling, leases, terminal outcomes, cleanup orchestration
        |
 crates/catalog + adapter ports
 
@@ -67,7 +67,7 @@ V1 intentionally uses two tables:
 - `datasets`: one row per managed revision, containing registration, retention,
   cost, and lifecycle metadata.
 - `reconciliation_tasks`: one durable deletion workflow per managed revision,
-  containing scheduling, lease expiration, retry, error, and result state.
+  containing scheduling, lease expiration, terminal status, and result state.
 
 The canonical SQLite DDL is
 [`migrations/sqlite/0001_initial.sql`](../migrations/sqlite/0001_initial.sql).
@@ -87,7 +87,7 @@ V1 uses post-commit registration:
 
 Only pipeline-published versions are cataloged. Lance remains authoritative for
 all physical manifests, maintenance versions, branches, and tags.
-Retry-safe registration is deferred to the M7 write-intent protocol.
+Retry-safe registration is deferred to the write-intent TODO.
 
 ## Cost estimation
 
@@ -95,14 +95,18 @@ Cost estimation is a service port with implementations selected by the explicit
 registration provider. Provider cannot be reliably inferred from an
 S3-compatible URI.
 
-- Crusoe uses a configurable standard-tier micro-USD/GiB-month rate.
-- Oracle uses a configurable standard-tier micro-USD/GiB-month rate.
-- Local always returns zero and uses the local tier.
+- Crusoe uses a configurable micro-USD/GiB-month rate.
+- Oracle uses a configurable micro-USD/GiB-month rate.
+- Local always returns zero.
 
 The manager, rather than the caller, calculates cost from Lance-reported storage
-bytes. Each stored estimate includes provider, tier, input bytes, monthly
-micro-USD, and estimator/pricing version. Rates are configuration, not
-source-code constants.
+bytes. Each stored estimate includes provider, input bytes, monthly micro-USD,
+and estimator/pricing version. Rates are configuration, not source-code
+constants.
+
+`storage_bytes` is also presented directly in the list and detail UI as the
+overall size of the managed Lance revision. It is the total size reported for
+that revision, not only the incremental bytes introduced by that version.
 
 ## Retention
 
@@ -122,10 +126,12 @@ Task states are:
 
 ```text
 scheduled -> leased -> succeeded
-                 |---> retry_wait
                  |---> gc_pending
-                 `---> dead
+                 `---> failed
 ```
+
+V1 does not automatically retry failed or GC-blocked tasks. A retry and backoff
+policy is deferred.
 
 V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
 the expected cleanup duration. It does not use lease owners, fencing tokens, or
@@ -147,9 +153,10 @@ support external-root shallow clones. Failed topology checks move the task to
 
 ## Lineage
 
-V1 stores no application-level lineage. Parent and child branch ancestry is
-read from Lance `BranchContents`. Cross-dataset pipeline lineage is out of
-scope.
+V1 stores no application-level lineage and does not expose branch ancestry
+through the API or UI. The reconciler still reads branch topology directly from
+Lance when validating whether deletion is safe. Cross-dataset pipeline lineage
+is out of scope.
 
 ## Deployment boundary
 

@@ -16,6 +16,6 @@ pub use lance::{
     BranchSnapshot, CleanupResult, InspectedRevision, LanceInspector, RevisionCleaner,
 };
 pub use repository::{
-    ClaimTasks, CompleteTask, MetadataRepository, RegisterRevision, RetryTask, RevisionFilter,
-    RevisionPage, RevisionQuery, UpdateRetention,
+    ClaimTasks, CompleteTask, FailTask, MetadataRepository, RegisterRevision, RevisionFilter,
+    RevisionQuery, UpdateRetention,
 };

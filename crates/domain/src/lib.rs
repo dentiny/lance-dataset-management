@@ -7,7 +7,7 @@ mod identity;
 mod reconciliation;
 mod time;
 
-pub use cost::{CostEstimate, MicroUsd, StorageProvider, StorageTier};
+pub use cost::{CostEstimate, MicroUsd, StorageProvider};
 pub use dataset::{DatasetRevision, DatasetState, SortDirection, SortField};
 pub use error::DomainError;
 pub use identity::{BranchName, DatasetId, LanceDatasetVersionId};

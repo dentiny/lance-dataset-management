@@ -1,7 +1,7 @@
 use crate::{BoxFuture, CatalogResult};
 use dataset_manager_domain::BranchName;
 
-/// Read-only Lance state required for registration, UI ancestry, and deletion checks.
+/// Read-only Lance state required for registration and deletion checks.
 pub trait LanceInspector: Send + Sync {
     fn inspect_revision(
         &self,

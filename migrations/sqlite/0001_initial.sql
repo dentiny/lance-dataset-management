@@ -18,8 +18,7 @@ CREATE TABLE datasets (
     deletion_at_ms INTEGER NOT NULL,
 
     storage_provider TEXT NOT NULL,
-    storage_tier TEXT NOT NULL,
-    estimated_storage_bytes INTEGER NOT NULL,
+    storage_bytes INTEGER NOT NULL,
     estimated_monthly_cost_microusd INTEGER NOT NULL,
     cost_estimator_version TEXT NOT NULL,
     metadata_json TEXT NOT NULL DEFAULT '{}',
@@ -42,19 +41,12 @@ CREATE TABLE datasets (
         created_at_ms + retention_seconds * 1000
     ),
     CHECK (storage_provider IN ('crusoe', 'oracle', 'local')),
-    CHECK (storage_tier IN ('standard', 'local')),
-    CHECK (estimated_storage_bytes >= 0),
+    CHECK (storage_bytes >= 0),
     CHECK (estimated_monthly_cost_microusd >= 0),
     CHECK (length(cost_estimator_version) > 0),
     CHECK (
-        (
-            storage_provider = 'local' AND
-            storage_tier = 'local' AND
-            estimated_monthly_cost_microusd = 0
-        ) OR (
-            storage_provider IN ('crusoe', 'oracle') AND
-            storage_tier = 'standard'
-        )
+        storage_provider != 'local' OR
+        estimated_monthly_cost_microusd = 0
     ),
     CHECK (generation >= 1),
     CHECK (json_valid(metadata_json))
@@ -69,18 +61,16 @@ CREATE TABLE reconciliation_tasks (
         CHECK (state IN (
             'scheduled',
             'leased',
-            'retry_wait',
             'gc_pending',
             'succeeded',
-            'dead'
+            'failed'
         )),
     expected_generation INTEGER,
 
     lease_until_ms INTEGER,
 
-    next_attempt_at_ms INTEGER NOT NULL,
-    attempt_count INTEGER NOT NULL DEFAULT 0,
-    last_error TEXT,
+    scheduled_at_ms INTEGER NOT NULL,
+    status_reason TEXT,
     result_json TEXT,
     created_at_ms INTEGER NOT NULL,
     updated_at_ms INTEGER NOT NULL,
@@ -91,7 +81,6 @@ CREATE TABLE reconciliation_tasks (
         ON DELETE RESTRICT,
 
     CHECK (expected_generation IS NULL OR expected_generation >= 1),
-    CHECK (attempt_count >= 0),
     CHECK (result_json IS NULL OR json_valid(result_json)),
     CHECK (
         (
@@ -146,12 +135,12 @@ WHERE state = 'active';
 
 CREATE INDEX idx_reconciliation_runnable
 ON reconciliation_tasks (
-    next_attempt_at_ms,
+    scheduled_at_ms,
     dataset_id,
     branch,
     version
 )
-WHERE state IN ('scheduled', 'retry_wait', 'gc_pending');
+WHERE state = 'scheduled';
 
 CREATE INDEX idx_reconciliation_expired_lease
 ON reconciliation_tasks (

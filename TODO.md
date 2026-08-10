@@ -8,12 +8,17 @@
 - [ ] M3: implement the server-rendered management UI
 - [ ] M4: implement lease-safe reconciliation with a fake cleaner
 - [ ] M5: implement conservative Lance leaf-branch deletion
-- [ ] M6: package, observe, back up, and deploy the V1 core
-- [ ] M7: add the required application-level write WAL
 
-## M7 write WAL
+## Deferred V1 core hardening
 
-The write WAL is required, but follows the core V1 lifecycle:
+- [ ] Build release containers for the manager and reconciler
+- [ ] Validate configuration and graceful signal handling
+- [ ] Add health probes, structured logs, and operational metrics
+- [ ] Document and test SQLite backup, restore, and migration procedures
+- [ ] Package a single-replica Kubernetes deployment with persistent storage
+- [ ] Run restart and end-to-end retention tests
+
+## Deferred application write WAL
 
 - [ ] Add durable `prepared`, `committed`, `aborted`, and `expired` write intents
 - [ ] Add idempotent prepare, commit, and abort APIs
@@ -24,10 +29,13 @@ The write WAL is required, but follows the core V1 lifecycle:
 - [ ] Test crashes at every write/catalog boundary
 
 This application-level WAL is distinct from SQLite WAL journal mode, which is
-enabled as part of M1.
+enabled as part of M1. It is not part of the M0–M5 delivery plan.
 
 ## Deferred capabilities
 
+- [ ] Add configurable page size and keyset pagination to revision listing
+- [ ] Expose Lance branch ancestry in the revision detail API and UI
+- [ ] Add automatic reconciliation retries with backoff and retry limits
 - [ ] Add PostgreSQL or Spanner persistence adapters
 - [ ] Add safe registration and cleanup pins for external-root shallow clones
 - [ ] Add authentication and authorization

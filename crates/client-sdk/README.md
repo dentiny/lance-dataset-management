@@ -7,7 +7,7 @@ It wraps the protobuf-generated tonic client and exposes typed methods for:
 
 - Registering a committed pipeline revision
 - Listing managed revisions
-- Fetching one revision and its Lance branch ancestry
+- Fetching one managed revision
 - Updating retention with optimistic generation matching
 
 The SDK intentionally returns tonic `Status` errors so callers can inspect
@@ -20,10 +20,7 @@ use dataset_manager_client::{proto, DatasetManagerClient};
 # async fn example() -> Result<(), Box<dyn std::error::Error>> {
 let mut client = DatasetManagerClient::connect("http://127.0.0.1:50051").await?;
 let page = client
-    .list_revisions(proto::ListRevisionsRequest {
-        page_size: 50,
-        ..Default::default()
-    })
+    .list_revisions(proto::ListRevisionsRequest::default())
     .await?;
 
 println!("{} managed revisions", page.revisions.len());

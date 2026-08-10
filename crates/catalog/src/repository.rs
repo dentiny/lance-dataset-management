@@ -40,15 +40,6 @@ pub struct RevisionQuery {
     pub filter: RevisionFilter,
     pub sort: SortField,
     pub direction: SortDirection,
-    pub limit: u16,
-    /// Opaque, versioned cursor produced by the catalog implementation.
-    pub cursor: Option<String>,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RevisionPage {
-    pub items: Vec<DatasetRevision>,
-    pub next_cursor: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -68,9 +59,8 @@ pub struct ClaimTasks {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RetryTask {
+pub struct FailTask {
     pub key: LanceDatasetVersionId,
-    pub next_attempt_at: TimestampMillis,
     pub error: String,
     pub now: TimestampMillis,
 }
@@ -94,7 +84,11 @@ pub trait MetadataRepository: Send + Sync {
         key: LanceDatasetVersionId,
     ) -> BoxFuture<'_, CatalogResult<Option<DatasetRevision>>>;
 
-    fn list_revisions(&self, query: RevisionQuery) -> BoxFuture<'_, CatalogResult<RevisionPage>>;
+    /// Returns at most the V1 fixed limit of 50 revisions.
+    fn list_revisions(
+        &self,
+        query: RevisionQuery,
+    ) -> BoxFuture<'_, CatalogResult<Vec<DatasetRevision>>>;
 
     fn update_retention(
         &self,
@@ -106,13 +100,12 @@ pub trait MetadataRepository: Send + Sync {
         request: ClaimTasks,
     ) -> BoxFuture<'_, CatalogResult<Vec<ReconciliationTask>>>;
 
-    fn retry_task(&self, request: RetryTask) -> BoxFuture<'_, CatalogResult<()>>;
+    fn fail_task(&self, request: FailTask) -> BoxFuture<'_, CatalogResult<()>>;
 
     fn mark_gc_pending(
         &self,
         key: LanceDatasetVersionId,
         reason: String,
-        next_attempt_at: TimestampMillis,
         now: TimestampMillis,
     ) -> BoxFuture<'_, CatalogResult<()>>;
 

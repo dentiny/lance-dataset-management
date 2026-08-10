@@ -4,10 +4,9 @@ use crate::{LanceDatasetVersionId, TimestampMillis};
 pub enum ReconciliationState {
     Scheduled,
     Leased,
-    RetryWait,
     GcPending,
     Succeeded,
-    Dead,
+    Failed,
 }
 
 /// Durable scheduling and lease state for one revision's deletion workflow.
@@ -17,9 +16,8 @@ pub struct ReconciliationTask {
     pub state: ReconciliationState,
     pub expected_generation: Option<u64>,
     pub lease_until: Option<TimestampMillis>,
-    pub next_attempt_at: TimestampMillis,
-    pub attempt_count: u32,
-    pub last_error: Option<String>,
+    pub scheduled_at: TimestampMillis,
+    pub status_reason: Option<String>,
     pub result_json: Option<String>,
     pub created_at: TimestampMillis,
     pub updated_at: TimestampMillis,

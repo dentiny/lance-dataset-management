@@ -26,10 +26,9 @@ enum ReconciliationState {
   RECONCILIATION_STATE_UNSPECIFIED = 0;
   RECONCILIATION_STATE_SCHEDULED = 1;
   RECONCILIATION_STATE_LEASED = 2;
-  RECONCILIATION_STATE_RETRY_WAIT = 3;
-  RECONCILIATION_STATE_GC_PENDING = 4;
-  RECONCILIATION_STATE_SUCCEEDED = 5;
-  RECONCILIATION_STATE_DEAD = 6;
+  RECONCILIATION_STATE_GC_PENDING = 3;
+  RECONCILIATION_STATE_SUCCEEDED = 4;
+  RECONCILIATION_STATE_FAILED = 5;
 }
 
 enum StorageProvider {
@@ -39,48 +38,36 @@ enum StorageProvider {
   STORAGE_PROVIDER_LOCAL = 3;
 }
 
-enum StorageTier {
-  STORAGE_TIER_UNSPECIFIED = 0;
-  STORAGE_TIER_STANDARD = 1;
-  STORAGE_TIER_LOCAL = 2;
-}
-
 message DatasetRevision {
   LanceDatasetVersionId key = 1;
   string root_uri = 2;
-  reserved 3;
-  int64 created_at_ms = 4;
-  string creator = 5;
-  optional string pipeline_name = 6;
-  uint64 retention_seconds = 7;
-  int64 deletion_at_ms = 8;
-  uint64 estimated_monthly_cost_microusd = 9;
-  reserved 10;
-  DatasetState state = 11;
-  uint64 generation = 12;
-  int64 registered_at_ms = 13;
-  int64 updated_at_ms = 14;
-  optional int64 actually_deleted_at_ms = 15;
-  ReconciliationState reconciliation_state = 16;
-  StorageProvider storage_provider = 17;
-  StorageTier storage_tier = 18;
-  uint64 storage_bytes = 19;
-  string cost_estimator_version = 20;
+  int64 created_at_ms = 3;
+  string creator = 4;
+  optional string pipeline_name = 5;
+  uint64 retention_seconds = 6;
+  int64 deletion_at_ms = 7;
+  uint64 estimated_monthly_cost_microusd = 8;
+  DatasetState state = 9;
+  uint64 generation = 10;
+  int64 registered_at_ms = 11;
+  int64 updated_at_ms = 12;
+  optional int64 actually_deleted_at_ms = 13;
+  ReconciliationState reconciliation_state = 14;
+  StorageProvider storage_provider = 15;
+  uint64 storage_bytes = 16;
+  string cost_estimator_version = 17;
 }
 
 message RegisterRevisionRequest {
   optional string dataset_id = 1;
-  reserved 2;
-  string root_uri = 3;
-  string branch = 4;
-  uint64 version = 5;
-  reserved 6;
-  int64 created_at_ms = 7;
-  string creator = 8;
-  optional string pipeline_name = 9;
-  uint64 retention_seconds = 10;
-  reserved 11, 12;
-  StorageProvider storage_provider = 13;
+  string root_uri = 2;
+  string branch = 3;
+  uint64 version = 4;
+  int64 created_at_ms = 5;
+  string creator = 6;
+  optional string pipeline_name = 7;
+  uint64 retention_seconds = 8;
+  StorageProvider storage_provider = 9;
 }
 
 message RegisterRevisionResponse {
@@ -109,32 +96,18 @@ message ListRevisionsRequest {
   optional int64 deletion_at_end_ms = 6;
   RevisionSortField sort = 7;
   SortDirection direction = 8;
-  uint32 page_size = 9;
-  optional string page_token = 10;
 }
 
 message ListRevisionsResponse {
   repeated DatasetRevision revisions = 1;
-  optional string next_page_token = 2;
 }
 
 message GetRevisionRequest {
   LanceDatasetVersionId key = 1;
 }
 
-message BranchReference {
-  string branch = 1;
-  uint64 version = 2;
-}
-
-message BranchAncestry {
-  optional BranchReference parent = 1;
-  repeated BranchReference children = 2;
-}
-
 message GetRevisionResponse {
   DatasetRevision revision = 1;
-  BranchAncestry ancestry = 2;
 }
 
 message UpdateRetentionRequest {

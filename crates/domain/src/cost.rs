@@ -10,18 +10,10 @@ pub enum StorageProvider {
     Local,
 }
 
-/// Pricing tier used to calculate an estimate.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum StorageTier {
-    Standard,
-    Local,
-}
-
 /// Reproducible monthly storage-cost estimate for one managed revision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CostEstimate {
     pub provider: StorageProvider,
-    pub tier: StorageTier,
     pub storage_bytes: u64,
     pub monthly_cost: MicroUsd,
     pub estimator_version: String,

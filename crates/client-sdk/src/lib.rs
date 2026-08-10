@@ -50,7 +50,7 @@ impl DatasetManagerClient {
             .map(tonic::Response::into_inner)
     }
 
-    /// Lists managed revisions with filtering and keyset pagination.
+    /// Lists up to 50 managed revisions with filtering and sorting.
     ///
     /// # Errors
     ///
@@ -65,7 +65,7 @@ impl DatasetManagerClient {
             .map(tonic::Response::into_inner)
     }
 
-    /// Gets one managed revision and its Lance branch ancestry.
+    /// Gets one managed revision.
     ///
     /// # Errors
     ///

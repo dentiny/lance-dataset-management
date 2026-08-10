@@ -25,17 +25,20 @@ Registers one successfully committed pipeline revision. The request includes:
 - Retention and required storage provider: Crusoe, Oracle, or local
 
 The catalog assigns a UUIDv7 for a new root. Registration retry guarantees are
-deferred to M7, where the write-intent ID becomes the idempotency token.
+deferred to the write-intent TODO, where the intent ID becomes the idempotency
+token.
 
 The manager validates that the submitted Lance root, branch, and version exist
 and obtains storage bytes before publishing metadata. The caller does not
 provide cost:
 
-- Crusoe and Oracle use their configured standard-tier monthly GiB rates.
+- Crusoe and Oracle use their configured monthly GiB rates.
 - Local always returns `0` micro-USD per month.
 
-The response includes provider, tier, input storage bytes, estimated monthly
-cost, and estimator/pricing version.
+The response includes provider, overall revision storage bytes, estimated
+monthly cost, and estimator/pricing version. Storage bytes are the total size
+reported by Lance for that revision, not only the bytes introduced by that
+version.
 
 ## ListRevisions
 
@@ -46,23 +49,19 @@ Supports:
 - Deletion timestamp range
 - Creation, deletion, or estimated-cost sorting
 - Ascending or descending direction
-- Opaque keyset page tokens
 
-A page size of zero means 50; the maximum accepted value is 200. Unspecified
-sort and direction mean creation time descending:
+V1 returns at most 50 revisions. Unspecified sort and direction mean creation
+time descending:
 
 ```text
 created_at DESC, dataset_id ASC, branch ASC, version DESC
 ```
 
-The page token is versioned and bound to the filters, sort field, and direction.
-Changing those values requires starting without a token.
-
 ## GetRevision
 
 Accepts a structured `LanceDatasetVersionId`, so hierarchical branch names
-containing `/` require no URL escaping. The response includes catalog metadata,
-current reconciliation state, and branch ancestry read from Lance.
+containing `/` require no URL escaping. The response includes catalog metadata
+and the current reconciliation state.
 
 ## UpdateRetention
 
@@ -78,7 +77,7 @@ generation returns `ABORTED`. Deleted revisions cannot be revived in V1.
 
 ## Error mapping
 
-- `INVALID_ARGUMENT`: malformed key, filters, page token, retention, or cost
+- `INVALID_ARGUMENT`: malformed key, filters, retention, or cost
 - `NOT_FOUND`: catalog revision or submitted Lance reference does not exist
 - `ABORTED`: optimistic generation or lease was superseded
 - `FAILED_PRECONDITION`: request violates lifecycle or leaf-deletion policy

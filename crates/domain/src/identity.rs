@@ -52,11 +52,6 @@ impl BranchName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
-
-    #[must_use]
-    pub fn is_main(&self) -> bool {
-        self.0 == "main"
-    }
 }
 
 /// The globally unique catalog key for one managed pipeline output.
@@ -98,10 +93,5 @@ mod tests {
         let dataset_id = DatasetId::new("dataset").expect("valid dataset ID");
         let result = LanceDatasetVersionId::new(dataset_id, BranchName::main(), 0);
         assert!(result.is_err());
-    }
-
-    #[test]
-    fn main_branch_is_explicit() {
-        assert!(BranchName::main().is_main());
     }
 }
