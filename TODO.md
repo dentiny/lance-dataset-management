@@ -3,8 +3,8 @@
 ## Required delivery milestones
 
 - [x] M0: freeze architecture, gRPC contract, Rust SDK, and component boundaries
-- [ ] M1: implement the SQLite catalog and repository contract tests
-- [ ] M2: implement the Axum catalog API and read-only Lance inspection
+- [x] M1: implement the SQLite catalog and repository contract tests
+- [ ] M2: implement the tonic gRPC catalog service and read-only Lance inspection
 - [ ] M3: implement the server-rendered management UI
 - [ ] M4: implement lease-safe reconciliation with a fake cleaner
 - [ ] M5: implement conservative Lance leaf-branch deletion

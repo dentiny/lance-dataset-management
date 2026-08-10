@@ -24,7 +24,7 @@ updates, atomic claims, long lease timestamps, failure, and completion.
 Success means concurrent connections cannot claim the same available task,
 forever-retained revisions have no reconciliation task, stale timestamp CAS
 updates fail, retention changes are rejected after a revision expires, required
-queries use their intended indexes, and adapter contract tests pass against an
+query fields have declared indexes, and adapter contract tests pass against an
 on-disk database.
 
 ## M2 — Catalog service

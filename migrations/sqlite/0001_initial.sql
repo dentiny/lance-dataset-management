@@ -1,7 +1,6 @@
 -- SQLite connection setup must enable:
 --   PRAGMA foreign_keys = ON;
 --   PRAGMA journal_mode = WAL;
---   PRAGMA busy_timeout = <configured milliseconds>;
 
 CREATE TABLE datasets (
     dataset_id TEXT NOT NULL,
@@ -120,15 +119,6 @@ ON datasets (
     version DESC
 );
 
-CREATE INDEX idx_datasets_due
-ON datasets (
-    deletion_at_ms,
-    dataset_id,
-    branch,
-    version
-)
-WHERE state = 'active' AND deletion_at_ms IS NOT NULL;
-
 CREATE INDEX idx_reconciliation_runnable
 ON reconciliation_tasks (
     scheduled_at_ms,
@@ -137,12 +127,3 @@ ON reconciliation_tasks (
     version
 )
 WHERE state = 'scheduled';
-
-CREATE INDEX idx_reconciliation_expired_lease
-ON reconciliation_tasks (
-    lease_until_ms,
-    dataset_id,
-    branch,
-    version
-)
-WHERE state = 'leased';

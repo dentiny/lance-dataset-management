@@ -172,7 +172,7 @@ is out of scope.
 
 ## Deployment boundary
 
-SQLite mode uses foreign keys, WAL journal mode, and a busy timeout. It is
-limited to a topology that safely shares one database file. The repository
+SQLite mode uses foreign keys and WAL journal mode. It is limited to a topology
+that safely shares one database file. The repository
 contract allows a future PostgreSQL or Spanner adapter to use backend-specific
 transactions and locking.

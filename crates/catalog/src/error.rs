@@ -6,6 +6,7 @@ pub type CatalogResult<T> = Result<T, CatalogError>;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CatalogErrorKind {
     Conflict,
+    FailedPrecondition,
     InvalidInput,
     NotFound,
     Storage,

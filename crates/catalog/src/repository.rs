@@ -7,14 +7,13 @@
 
 use crate::{BoxFuture, CatalogResult};
 use dataset_manager_domain::{
-    BranchName, DatasetId, DatasetRevision, LanceDatasetVersionId, ReconciliationTask,
-    RetentionSeconds, SortDirection, SortField, StorageProvider, TimestampMillis,
+    BranchName, CostEstimate, DatasetId, DatasetRevision, LanceDatasetVersionId,
+    ReconciliationTask, RetentionSeconds, SortDirection, SortField, TimestampMillis,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RegisterRevision {
-    /// Omitted for the first registered revision at a new root.
-    pub dataset_id: Option<DatasetId>,
+    pub dataset_id: DatasetId,
     pub root_uri: String,
     pub branch: BranchName,
     pub version: u64,
@@ -23,7 +22,8 @@ pub struct RegisterRevision {
     pub pipeline_name: Option<String>,
     /// `None` means the revision is retained forever.
     pub retention: Option<RetentionSeconds>,
-    pub storage_provider: StorageProvider,
+    pub cost_estimate: CostEstimate,
+    pub registered_at: TimestampMillis,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -49,7 +49,6 @@ pub struct UpdateRetention {
     /// `None` changes the revision to retain forever.
     pub retention: Option<RetentionSeconds>,
     pub expected_update_timestamp: TimestampMillis,
-    pub updated_by: String,
     pub now: TimestampMillis,
 }
 

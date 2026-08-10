@@ -71,7 +71,6 @@ Accepts:
 - Structured revision key
 - Optional new retention in seconds; omission means retain forever
 - Expected `update_timestamp_ms` from the revision being edited
-- Identity of the actor performing the update
 
 A successful call recomputes or clears deletion time, atomically creates or
 removes the reconciliation task, and assigns a strictly newer

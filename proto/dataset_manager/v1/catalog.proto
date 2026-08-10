@@ -115,7 +115,6 @@ message UpdateRetentionRequest {
   // Absence means retain forever.
   optional uint64 retention_seconds = 2;
   int64 expected_update_timestamp_ms = 3;
-  string updated_by = 4;
 }
 
 message UpdateRetentionResponse {
