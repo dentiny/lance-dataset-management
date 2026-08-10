@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Revision v{{ revision.version }} · Lance Dataset Manager{% endblock %}
+
+{% block content %}
+<nav class="breadcrumb"><a href="/revisions">Revisions</a> / Detail</nav>
+
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">{{ revision.branch }} · v{{ revision.version }}</p>
+    <h1>{{ revision.root_uri }}</h1>
+  </div>
+  <span class="state">{{ revision.state }}</span>
+</section>
+
+<section class="detail-grid">
+  <div class="panel">
+    <h2>Revision</h2>
+    <dl>
+      <dt>Root URI</dt><dd>{{ revision.root_uri }}</dd>
+      <dt>Branch</dt><dd>{{ revision.branch }}</dd>
+      <dt>Version</dt><dd>{{ revision.version }}</dd>
+      <dt>Creator</dt><dd>{{ revision.creator }}</dd>
+      <dt>Pipeline</dt><dd>{{ revision.pipeline_name }}</dd>
+      <dt>Created</dt><dd>{{ revision.creation_timestamp }}</dd>
+      <dt>Registered</dt><dd>{{ revision.registered_at }}</dd>
+      <dt>Last updated</dt><dd>{{ revision.updated_at }}</dd>
+      <dt>Deleted</dt><dd>{{ revision.actually_deleted_at }}</dd>
+    </dl>
+  </div>
+
+  <div class="panel">
+    <h2>Storage and retention</h2>
+    <dl>
+      <dt>Total storage</dt><dd>{{ revision.storage }}</dd>
+      <dt>Estimated monthly cost</dt><dd>{{ revision.monthly_cost }}</dd>
+      <dt>Retention</dt><dd>{{ revision.retention }}</dd>
+      <dt>Deletion timestamp</dt><dd>{{ revision.pending_deletion_timestamp }}</dd>
+    </dl>
+
+    {% if revision.is_active %}
+    <form class="retention-form" method="post" action="/revisions/retention">
+      <h3>Update retention</h3>
+      <input type="hidden" name="root_uri" value="{{ revision.root_uri }}">
+      <input type="hidden" name="branch" value="{{ revision.branch }}">
+      <input type="hidden" name="version" value="{{ revision.version }}">
+      <input type="hidden" name="expected_update_timestamp_ms" value="{{ revision.update_timestamp_ms }}">
+      <label>
+        Retention policy
+        <select name="retention_mode">
+          <option value="finite" {% if revision.has_finite_retention %}selected{% endif %}>Delete after a duration</option>
+          <option value="forever" {% if !revision.has_finite_retention %}selected{% endif %}>Retain forever</option>
+        </select>
+      </label>
+      <label>
+        Duration in seconds
+        <input name="retention_seconds" value="{{ revision.retention_seconds }}" inputmode="numeric">
+      </label>
+      <button type="submit">Save retention</button>
+    </form>
+    {% else %}
+    <p class="notice">Retention can no longer be edited after a revision leaves the active state.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

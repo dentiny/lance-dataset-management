@@ -5,7 +5,7 @@
 - [x] M0: freeze architecture, gRPC contract, Rust SDK, and component boundaries
 - [x] M1: implement the SQLite catalog and repository contract tests
 - [x] M2: implement the tonic gRPC catalog service and read-only Lance inspection
-- [ ] M3: implement the server-rendered management UI
+- [x] M3: implement the server-rendered management UI
 - [x] M4: implement lease-safe reconciliation and normal Lance branch deletion
 
 ## Deferred V1 core hardening

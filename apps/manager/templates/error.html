@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Error {{ status }} · Lance Dataset Manager{% endblock %}
+
+{% block content %}
+<section class="panel error-panel">
+  <p class="eyebrow">Request failed</p>
+  <h1>Error {{ status }}</h1>
+  <p>{{ message }}</p>
+  <a class="secondary" href="/revisions">Return to revisions</a>
+</section>
+{% endblock %}

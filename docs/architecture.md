@@ -60,6 +60,11 @@ generated protobuf types do not enter the domain or persistence crates.
 
 The server-rendered UI remains an Axum surface and calls the same catalog
 application operations in-process. It is not a second public metadata API.
+The manager exposes the UI on a separate HTTP listener configured by
+`--http-address` (default `127.0.0.1:8080`) while tonic remains on the gRPC
+listener. `GET /revisions` serves the filterable list,
+`GET /revisions/detail` serves one structured revision key, and
+`POST /revisions/retention` performs compare-and-swap retention updates.
 
 ## Metadata model
 
