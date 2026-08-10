@@ -9,6 +9,14 @@ rust-version.workspace = true
 [dependencies]
 dataset-manager-catalog = { path = "../catalog" }
 dataset-manager-domain = { path = "../domain" }
+futures = "0.3"
+lance = { version = "2.0.1", default-features = false }
+lance-index = "2.0.1"
+lance-table = "2.0.1"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }

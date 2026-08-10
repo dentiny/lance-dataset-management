@@ -89,6 +89,30 @@ impl SqliteMetadataRepository {
         transaction.commit().await.map_err(storage_error)
     }
 
+    /// Creates the initial schema when the database is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when schema inspection or initial migration fails.
+    pub async fn ensure_schema(&self) -> CatalogResult<()> {
+        let table_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM sqlite_master
+             WHERE type = 'table'
+               AND name IN ('datasets', 'reconciliation_tasks')",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .map_err(storage_error)?;
+        match table_count {
+            0 => self.migrate().await,
+            2 => Ok(()),
+            _ => Err(catalog_error(
+                CatalogErrorKind::Storage,
+                "catalog schema is incomplete",
+            )),
+        }
+    }
+
     /// Exposes the pool for backend diagnostics and integration tests.
     #[must_use]
     pub fn pool(&self) -> &SqlitePool {

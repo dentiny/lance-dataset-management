@@ -24,9 +24,9 @@ Registers one successfully committed pipeline revision. The request includes:
 - Optional retention in seconds; omission means retain forever
 - Required storage provider: Crusoe, Oracle, or local
 
-The catalog assigns a UUIDv7 for a new root. Registration retry guarantees are
-deferred to the write-intent TODO, where the intent ID becomes the idempotency
-token.
+The natural key is `(root_uri, branch, version)`. Registration retry guarantees
+are deferred to the write-intent TODO, where the intent ID becomes the
+idempotency token.
 
 The manager validates that the submitted Lance root, branch, and version exist
 and obtains storage bytes before publishing metadata. The caller does not
@@ -44,7 +44,7 @@ not persisted or returned.
 
 Supports:
 
-- Dataset ID and creator filters
+- Creator filter
 - Creation timestamp range
 - Pending-deletion timestamp range; forever-retained revisions do not match this filter
 - Creation, pending-deletion, or estimated-cost sorting
@@ -60,8 +60,7 @@ creation_timestamp DESC, root_uri ASC, branch ASC, version DESC
 ## GetRevision
 
 Accepts a structured `LanceDatasetVersionId`, so hierarchical branch names
-containing `/` require no URL escaping. The response includes catalog metadata
-and the current reconciliation state.
+containing `/` require no URL escaping. The response includes catalog metadata.
 
 ## UpdateRetention
 
