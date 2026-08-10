@@ -1,0 +1,123 @@
+syntax = "proto3";
+
+package dataset_manager.v1;
+
+service DatasetCatalogService {
+  rpc RegisterRevision(RegisterRevisionRequest) returns (RegisterRevisionResponse);
+  rpc ListRevisions(ListRevisionsRequest) returns (ListRevisionsResponse);
+  rpc GetRevision(GetRevisionRequest) returns (GetRevisionResponse);
+  rpc UpdateRetention(UpdateRetentionRequest) returns (UpdateRetentionResponse);
+}
+
+message LanceDatasetVersionId {
+  string dataset_id = 1;
+  string branch = 2;
+  uint64 version = 3;
+}
+
+enum DatasetState {
+  DATASET_STATE_UNSPECIFIED = 0;
+  DATASET_STATE_ACTIVE = 1;
+  DATASET_STATE_EXPIRED = 2;
+  DATASET_STATE_DELETED = 3;
+}
+
+enum ReconciliationState {
+  RECONCILIATION_STATE_UNSPECIFIED = 0;
+  RECONCILIATION_STATE_SCHEDULED = 1;
+  RECONCILIATION_STATE_LEASED = 2;
+  RECONCILIATION_STATE_GC_PENDING = 3;
+  RECONCILIATION_STATE_SUCCEEDED = 4;
+  RECONCILIATION_STATE_FAILED = 5;
+}
+
+enum StorageProvider {
+  STORAGE_PROVIDER_UNSPECIFIED = 0;
+  STORAGE_PROVIDER_CRUSOE = 1;
+  STORAGE_PROVIDER_ORACLE = 2;
+  STORAGE_PROVIDER_LOCAL = 3;
+}
+
+message DatasetRevision {
+  LanceDatasetVersionId key = 1;
+  string root_uri = 2;
+  int64 creation_timestamp_ms = 3;
+  string creator = 4;
+  optional string pipeline_name = 5;
+  // Both fields are absent when the revision is retained forever.
+  optional uint64 retention_seconds = 6;
+  optional int64 deletion_at_ms = 7;
+  uint64 estimated_monthly_cost_microusd = 8;
+  DatasetState state = 9;
+  int64 registered_at_ms = 10;
+  int64 update_timestamp_ms = 11;
+  optional int64 actually_deleted_at_ms = 12;
+  // Absent when retained forever and no reconciliation task exists.
+  optional ReconciliationState reconciliation_state = 13;
+  uint64 storage_bytes = 14;
+}
+
+message RegisterRevisionRequest {
+  optional string dataset_id = 1;
+  string root_uri = 2;
+  string branch = 3;
+  uint64 version = 4;
+  int64 creation_timestamp_ms = 5;
+  string creator = 6;
+  optional string pipeline_name = 7;
+  // Absence means retain forever.
+  optional uint64 retention_seconds = 8;
+  StorageProvider storage_provider = 9;
+}
+
+message RegisterRevisionResponse {
+  DatasetRevision revision = 1;
+}
+
+enum RevisionSortField {
+  REVISION_SORT_FIELD_UNSPECIFIED = 0;
+  REVISION_SORT_FIELD_CREATION_TIMESTAMP = 1;
+  REVISION_SORT_FIELD_DELETION_AT = 2;
+  REVISION_SORT_FIELD_ESTIMATED_MONTHLY_COST = 3;
+}
+
+enum SortDirection {
+  SORT_DIRECTION_UNSPECIFIED = 0;
+  SORT_DIRECTION_ASCENDING = 1;
+  SORT_DIRECTION_DESCENDING = 2;
+}
+
+message ListRevisionsRequest {
+  optional string dataset_id = 1;
+  optional string creator = 2;
+  optional int64 creation_timestamp_start_ms = 3;
+  optional int64 creation_timestamp_end_ms = 4;
+  optional int64 deletion_at_start_ms = 5;
+  optional int64 deletion_at_end_ms = 6;
+  RevisionSortField sort = 7;
+  SortDirection direction = 8;
+}
+
+message ListRevisionsResponse {
+  repeated DatasetRevision revisions = 1;
+}
+
+message GetRevisionRequest {
+  LanceDatasetVersionId key = 1;
+}
+
+message GetRevisionResponse {
+  DatasetRevision revision = 1;
+}
+
+message UpdateRetentionRequest {
+  LanceDatasetVersionId key = 1;
+  // Absence means retain forever.
+  optional uint64 retention_seconds = 2;
+  int64 expected_update_timestamp_ms = 3;
+  string updated_by = 4;
+}
+
+message UpdateRetentionResponse {
+  DatasetRevision revision = 1;
+}
