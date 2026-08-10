@@ -31,7 +31,7 @@ on-disk database.
 
 Implement the tonic gRPC server, post-commit registration, read-only Lance
 validation, provider-selected cost estimation, list/detail/retention RPCs,
-standard gRPC health checks, errors, deadlines, and tracing.
+standard gRPC health checks, errors, and deadlines.
 
 Success means a real committed Lance revision can be registered, invalid
 references leave no partial metadata, the Rust SDK passes service integration

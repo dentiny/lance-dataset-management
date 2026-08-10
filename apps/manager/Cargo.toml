@@ -16,8 +16,6 @@ dataset-manager-persistence-sqlite = { path = "../../crates/persistence-sqlite" 
 tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal"] }
 tonic = "0.14.5"
 tonic-health = "0.14.5"
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 
 [lints]
 workspace = true

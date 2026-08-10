@@ -1,11 +1,13 @@
+use crate::validation::{
+    validate_get_request, validate_list_request, validate_registration_request,
+    validate_update_retention_request,
+};
 use dataset_manager_catalog::{
     CatalogError, CatalogErrorKind, CatalogResult, CostEstimationRequest, CostEstimator,
-    LanceInspector, MetadataRepository, RegisterRevision, RevisionFilter, RevisionQuery,
-    UpdateRetention,
+    LanceInspector, MetadataRepository, RegisterRevision, UpdateRetention,
 };
 use dataset_manager_domain::{
-    BranchName, DatasetRevision, DatasetState, LanceDatasetVersionId, RetentionSeconds,
-    SortDirection, SortField, StorageProvider, TimestampMillis,
+    DatasetRevision, DatasetState, RetentionSeconds, StorageProvider, TimestampMillis,
 };
 use dataset_manager_grpc_api::v1::dataset_catalog_service_server::DatasetCatalogService;
 use dataset_manager_grpc_api::v1::{
@@ -57,15 +59,14 @@ impl CatalogService {
 
 #[tonic::async_trait]
 impl DatasetCatalogService for CatalogService {
-    #[tracing::instrument(skip_all)]
     async fn register_revision(
         &self,
         request: Request<RegisterRevisionRequest>,
     ) -> Result<Response<RegisterRevisionResponse>, Status> {
         let request = request.into_inner();
-        let key = revision_key(&request.root_uri, &request.branch, request.version)?;
-        let provider = storage_provider(request.storage_provider)?;
-        validate_registration(&request)?;
+        let validated = validate_registration_request(&request)?;
+        let key = validated.key;
+        let provider = validated.provider;
 
         let inspected = self
             .inspector
@@ -109,42 +110,14 @@ impl DatasetCatalogService for CatalogService {
         }))
     }
 
-    #[tracing::instrument(skip_all)]
     async fn list_revisions(
         &self,
         request: Request<ListRevisionsRequest>,
     ) -> Result<Response<ListRevisionsResponse>, Status> {
         let request = request.into_inner();
-        validate_range(
-            request.creation_timestamp_start_ms,
-            request.creation_timestamp_end_ms,
-            "creation timestamp",
-        )?;
-        validate_range(
-            request.pending_deletion_timestamp_start_ms,
-            request.pending_deletion_timestamp_end_ms,
-            "pending deletion timestamp",
-        )?;
-
         let revisions = self
             .repository
-            .list_revisions(RevisionQuery {
-                filter: RevisionFilter {
-                    creator: request.creator,
-                    creation_timestamp_start: request
-                        .creation_timestamp_start_ms
-                        .map(TimestampMillis),
-                    creation_timestamp_end: request.creation_timestamp_end_ms.map(TimestampMillis),
-                    pending_deletion_timestamp_start: request
-                        .pending_deletion_timestamp_start_ms
-                        .map(TimestampMillis),
-                    pending_deletion_timestamp_end: request
-                        .pending_deletion_timestamp_end_ms
-                        .map(TimestampMillis),
-                },
-                sort: sort_field(request.sort)?,
-                direction: sort_direction(request.direction)?,
-            })
+            .list_revisions(validate_list_request(&request)?)
             .await
             .map_err(status)?
             .into_iter()
@@ -154,12 +127,12 @@ impl DatasetCatalogService for CatalogService {
         Ok(Response::new(ListRevisionsResponse { revisions }))
     }
 
-    #[tracing::instrument(skip_all)]
     async fn get_revision(
         &self,
         request: Request<GetRevisionRequest>,
     ) -> Result<Response<GetRevisionResponse>, Status> {
-        let key = required_key(request.into_inner().key)?;
+        let request = request.into_inner();
+        let key = validate_get_request(&request)?;
         let revision = self
             .repository
             .get_revision(key)
@@ -171,13 +144,12 @@ impl DatasetCatalogService for CatalogService {
         }))
     }
 
-    #[tracing::instrument(skip_all)]
     async fn update_retention(
         &self,
         request: Request<UpdateRetentionRequest>,
     ) -> Result<Response<UpdateRetentionResponse>, Status> {
         let request = request.into_inner();
-        let key = required_key(request.key)?;
+        let key = validate_update_retention_request(&request)?;
         let expected = TimestampMillis(request.expected_update_timestamp_ms);
         let current_time = now()?;
         let update_time = TimestampMillis(current_time.0.max(expected.0.saturating_add(1)));
@@ -195,74 +167,6 @@ impl DatasetCatalogService for CatalogService {
             revision: Some(proto_revision(revision)),
         }))
     }
-}
-
-fn validate_registration(request: &RegisterRevisionRequest) -> Result<(), Status> {
-    if request.creator.is_empty() {
-        return Err(Status::invalid_argument("creator must not be empty"));
-    }
-    Ok(())
-}
-
-fn required_key(
-    key: Option<proto::LanceDatasetVersionId>,
-) -> Result<LanceDatasetVersionId, Status> {
-    let key = key.ok_or_else(|| Status::invalid_argument("revision key is required"))?;
-    revision_key(&key.root_uri, &key.branch, key.version)
-}
-
-fn revision_key(
-    root_uri: &str,
-    branch: &str,
-    version: u64,
-) -> Result<LanceDatasetVersionId, Status> {
-    let branch =
-        BranchName::new(branch).map_err(|error| Status::invalid_argument(error.to_string()))?;
-    LanceDatasetVersionId::new(root_uri, branch, version)
-        .map_err(|error| Status::invalid_argument(error.to_string()))
-}
-
-fn storage_provider(value: i32) -> Result<StorageProvider, Status> {
-    match proto::StorageProvider::try_from(value) {
-        Ok(proto::StorageProvider::Crusoe) => Ok(StorageProvider::Crusoe),
-        Ok(proto::StorageProvider::Oracle) => Ok(StorageProvider::Oracle),
-        Ok(proto::StorageProvider::Local) => Ok(StorageProvider::Local),
-        Ok(proto::StorageProvider::Unspecified) | Err(_) => {
-            Err(Status::invalid_argument("storage provider is required"))
-        }
-    }
-}
-
-fn sort_field(value: i32) -> Result<SortField, Status> {
-    match proto::RevisionSortField::try_from(value) {
-        Ok(proto::RevisionSortField::Unspecified | proto::RevisionSortField::CreationTimestamp) => {
-            Ok(SortField::CreationTimestamp)
-        }
-        Ok(proto::RevisionSortField::PendingDeletionTimestamp) => {
-            Ok(SortField::PendingDeletionTimestamp)
-        }
-        Ok(proto::RevisionSortField::EstimatedMonthlyCost) => Ok(SortField::EstimatedMonthlyCost),
-        Err(_) => Err(Status::invalid_argument("unknown revision sort field")),
-    }
-}
-
-fn sort_direction(value: i32) -> Result<SortDirection, Status> {
-    match proto::SortDirection::try_from(value) {
-        Ok(proto::SortDirection::Unspecified | proto::SortDirection::Descending) => {
-            Ok(SortDirection::Descending)
-        }
-        Ok(proto::SortDirection::Ascending) => Ok(SortDirection::Ascending),
-        Err(_) => Err(Status::invalid_argument("unknown sort direction")),
-    }
-}
-
-fn validate_range(start: Option<i64>, end: Option<i64>, name: &str) -> Result<(), Status> {
-    if matches!((start, end), (Some(start), Some(end)) if start > end) {
-        return Err(Status::invalid_argument(format!(
-            "{name} start must not exceed end"
-        )));
-    }
-    Ok(())
 }
 
 fn proto_revision(revision: DatasetRevision) -> proto::DatasetRevision {
