@@ -33,7 +33,7 @@ pub struct BranchSnapshot {
 
 /// Destructive Lance operation. Implementations must revalidate before deleting.
 pub trait RevisionCleaner: Send + Sync {
-    fn delete_leaf_branch(
+    fn delete_branch_version(
         &self,
         root_uri: &str,
         expected: BranchSnapshot,
