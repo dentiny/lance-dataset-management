@@ -190,6 +190,32 @@ impl TestDatabase {
                 .expect("task status");
         (row.get("state"), row.get("status_reason"))
     }
+
+    pub(crate) async fn wait_for_dataset_state_count(&self, state: &str, expected: i64) {
+        tokio::time::timeout(Duration::from_secs(1), async {
+            loop {
+                if self.dataset_state_count(state).await == expected {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("dataset state transition");
+    }
+
+    pub(crate) async fn wait_for_task_state(&self, version: u64, expected: &str) {
+        tokio::time::timeout(Duration::from_secs(1), async {
+            loop {
+                if self.task_status(version).await.0 == expected {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("task state transition");
+    }
 }
 
 pub(crate) fn catalog_error(message: &str) -> CatalogError {

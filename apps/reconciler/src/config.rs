@@ -7,10 +7,13 @@ pub const MIN_POLL_INTERVAL: Duration = Duration::from_secs(300);
 /// Polling, lease, and concurrency settings.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReconcilerConfig {
+    /// Delay between database scans when capacity exists but no task is ready.
     pub poll_interval: Duration,
+    /// Time a claimed task remains exclusively leased before reclamation.
     pub lease_duration: Duration,
     /// Maximum time allowed for one Lance branch deletion future.
     pub cleanup_timeout: Duration,
+    /// Maximum tasks claimed and executed concurrently by this process.
     pub max_concurrency: u16,
 }
 
@@ -32,7 +35,7 @@ impl ReconcilerConfig {
         if !(1..=MAX_WORKER_COUNT).contains(&self.max_concurrency) {
             return Err(invalid_input("max concurrency must be between 1 and 256"));
         }
-        duration_millis(self.lease_duration)?;
+        validate_duration_millis(self.lease_duration)?;
         let minimum_lease = self
             .cleanup_timeout
             .checked_mul(10)
@@ -46,8 +49,9 @@ impl ReconcilerConfig {
     }
 }
 
-pub(crate) fn duration_millis(duration: Duration) -> CatalogResult<i64> {
+fn validate_duration_millis(duration: Duration) -> CatalogResult<()> {
     i64::try_from(duration.as_millis())
+        .map(|_| ())
         .map_err(|_| invalid_input("duration exceeds i64 milliseconds"))
 }
 

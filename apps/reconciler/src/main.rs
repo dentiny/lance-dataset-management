@@ -45,7 +45,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             max_concurrency: parse_environment("DATASET_RECONCILER_MAX_CONCURRENCY", 256)?,
         },
     )?;
-    engine.run_until(shutdown()).await?;
+    engine.poller_function(shutdown()).await?;
     Ok(())
 }
 

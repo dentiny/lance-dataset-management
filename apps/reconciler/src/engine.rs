@@ -1,5 +1,5 @@
 use crate::TaskCleaner;
-use crate::config::{ReconcilerConfig, duration_millis};
+use crate::config::ReconcilerConfig;
 use dataset_manager_catalog::{
     CatalogError, CatalogErrorKind, CatalogResult, ClaimTasks, CompleteTask, FailTask,
     MetadataRepository,
@@ -36,14 +36,6 @@ impl Clock for SystemClock {
     }
 }
 
-/// Summary of one claimed batch.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct BatchReport {
-    pub claimed: usize,
-    pub succeeded: usize,
-    pub failed: usize,
-}
-
 /// Polls durable tasks and processes each batch with bounded concurrency.
 pub struct ReconciliationEngine {
     repository: Arc<dyn MetadataRepository>,
@@ -73,25 +65,13 @@ impl ReconciliationEngine {
         })
     }
 
-    /// Claims and processes one batch.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when claiming fails or a terminal result cannot be
-    /// recorded. Cleaner failures that are recorded successfully are reported
-    /// in `BatchReport::failed`.
-    pub async fn run_once(&self) -> CatalogResult<BatchReport> {
-        self.process_tasks(self.claim_tasks(self.config.max_concurrency).await?)
-            .await
-    }
-
     /// Polls until shutdown. Shutdown stops new claims and drains the currently
     /// claimed batch before returning.
     ///
     /// # Errors
     ///
     /// Returns the first polling or terminal-recording error.
-    pub async fn run_until<F>(&self, shutdown: F) -> CatalogResult<()>
+    pub async fn poller_function<F>(&self, shutdown: F) -> CatalogResult<()>
     where
         F: Future<Output = ()> + Send,
     {
@@ -111,7 +91,9 @@ impl ReconciliationEngine {
                     result = self.claim_tasks(claim_limit) => result,
                 };
                 match claim {
-                    Ok(tasks) => work.extend(tasks.into_iter().map(|task| self.process_task(task))),
+                    Ok(tasks) => {
+                        work.extend(tasks.into_iter().map(|task| self.worker_function(task)))
+                    }
                     Err(error) => {
                         first_error = Some(error);
                         break;
@@ -171,28 +153,7 @@ impl ReconciliationEngine {
             .await
     }
 
-    async fn process_tasks(&self, tasks: Vec<ReconciliationTask>) -> CatalogResult<BatchReport> {
-        let claimed = tasks.len();
-        let mut work = futures::stream::iter(tasks)
-            .map(|task| self.process_task(task))
-            .buffer_unordered(usize::from(self.config.max_concurrency));
-        let mut report = BatchReport {
-            claimed,
-            ..BatchReport::default()
-        };
-        let mut first_error = None;
-        while let Some(outcome) = work.next().await {
-            match outcome {
-                Ok(TaskOutcome::Succeeded) => report.succeeded += 1,
-                Ok(TaskOutcome::Failed) => report.failed += 1,
-                Err(error) if first_error.is_none() => first_error = Some(error),
-                Err(_) => {}
-            }
-        }
-        first_error.map_or(Ok(report), Err)
-    }
-
-    async fn process_task(&self, task: ReconciliationTask) -> CatalogResult<TaskOutcome> {
+    async fn worker_function(&self, task: ReconciliationTask) -> CatalogResult<TaskOutcome> {
         let key = task.key;
         match tokio::time::timeout(self.config.cleanup_timeout, self.cleaner.clean(key.clone()))
             .await
@@ -260,6 +221,11 @@ fn add_duration(timestamp: TimestampMillis, duration: Duration) -> CatalogResult
         .checked_add(duration_millis(duration)?)
         .map(TimestampMillis)
         .ok_or_else(|| invalid_input("lease deadline exceeds i64"))
+}
+
+fn duration_millis(duration: Duration) -> CatalogResult<i64> {
+    i64::try_from(duration.as_millis())
+        .map_err(|_| invalid_input("duration exceeds i64 milliseconds"))
 }
 
 fn invalid_input(message: &str) -> CatalogError {
