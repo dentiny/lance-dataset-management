@@ -8,6 +8,7 @@ rust-version.workspace = true
 
 [dependencies]
 dataset-manager-catalog = { path = "../../crates/catalog" }
+dataset-manager-cost-estimator = { path = "../../crates/cost-estimator" }
 dataset-manager-domain = { path = "../../crates/domain" }
 dataset-manager-grpc-api = { path = "../../crates/grpc-api" }
 dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }

@@ -79,14 +79,30 @@ preserving the domain operations.
 V1 uses post-commit registration:
 
 1. A pipeline commits a Lance revision.
-2. It submits the root URI, branch, version, retention, cost, and an idempotency
-   key.
-3. The manager validates the Lance reference.
-4. The catalog assigns a dataset ID for a new root and atomically inserts the
+2. It submits the root URI, branch, version, retention, storage provider, and
+   an idempotency key.
+3. The manager validates the Lance reference and obtains its storage size.
+4. The provider-specific estimator calculates monthly cost.
+5. The catalog assigns a dataset ID for a new root and atomically inserts the
    dataset and scheduled reconciliation task.
 
 Only pipeline-published versions are cataloged. Lance remains authoritative for
 all physical manifests, maintenance versions, branches, and tags.
+
+## Cost estimation
+
+Cost estimation is a service port with implementations selected by the explicit
+registration provider. Provider cannot be reliably inferred from an
+S3-compatible URI.
+
+- Crusoe uses a configurable standard-tier micro-USD/GiB-month rate.
+- Oracle uses a configurable standard-tier micro-USD/GiB-month rate.
+- Local always returns zero and uses the local tier.
+
+The manager, rather than the caller, calculates cost from Lance-reported storage
+bytes. Each stored estimate includes provider, tier, input bytes, monthly
+micro-USD, calculation timestamp, and estimator/pricing version. Rates are
+configuration, not source-code constants.
 
 ## Retention
 
@@ -131,8 +147,8 @@ support external-root shallow clones. Failed topology checks move the task to
 ## Lineage
 
 V1 stores no application-level lineage. Parent and child branch ancestry is
-read from Lance `BranchContents`. Cross-dataset pipeline lineage remains a
-post-V1 item.
+read from Lance `BranchContents`. Cross-dataset pipeline lineage is out of
+scope.
 
 ## Deployment boundary
 

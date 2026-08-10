@@ -8,7 +8,8 @@ cleaner.
 
 Deliver the workspace structure, domain types, service traits, SQLite DDL,
 versioned protobuf contract, generated tonic API crate, Rust client SDK
-boundary, lifecycle policy, and deferred-work list.
+boundary, provider-specific cost-estimator port and implementations, lifecycle
+policy, and deferred-work list.
 
 Success means the workspace compiles, the migration expresses all agreed
 constraints and indexes, protobuf code generation is reproducible, the SDK
@@ -27,8 +28,9 @@ adapter contract tests pass against an on-disk database.
 ## M2 — Catalog service
 
 Implement the tonic gRPC server, post-commit registration, UUIDv7 assignment,
-idempotency, read-only Lance validation, list/detail/retention RPCs, standard
-gRPC health checks, errors, deadlines, and tracing.
+idempotency, read-only Lance validation, provider-selected cost estimation,
+list/detail/retention RPCs, standard gRPC health checks, errors, deadlines, and
+tracing.
 
 Success means a real committed Lance revision can be registered and retried,
 invalid references leave no partial metadata, the Rust SDK passes service

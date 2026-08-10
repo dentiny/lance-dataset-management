@@ -19,8 +19,12 @@ CREATE TABLE datasets (
     retention_seconds INTEGER NOT NULL,
     deletion_at_ms INTEGER NOT NULL,
 
-    estimated_monthly_cost_microusd INTEGER,
-    cost_estimated_at_ms INTEGER,
+    storage_provider TEXT NOT NULL,
+    storage_tier TEXT NOT NULL,
+    estimated_storage_bytes INTEGER NOT NULL,
+    estimated_monthly_cost_microusd INTEGER NOT NULL,
+    cost_estimated_at_ms INTEGER NOT NULL,
+    cost_estimator_version TEXT NOT NULL,
     metadata_json TEXT NOT NULL DEFAULT '{}',
 
     state TEXT NOT NULL DEFAULT 'active'
@@ -40,9 +44,20 @@ CREATE TABLE datasets (
         deletion_at_ms =
         created_at_ms + retention_seconds * 1000
     ),
+    CHECK (storage_provider IN ('crusoe', 'oracle', 'local')),
+    CHECK (storage_tier IN ('standard', 'local')),
+    CHECK (estimated_storage_bytes >= 0),
+    CHECK (estimated_monthly_cost_microusd >= 0),
+    CHECK (length(cost_estimator_version) > 0),
     CHECK (
-        estimated_monthly_cost_microusd IS NULL OR
-        estimated_monthly_cost_microusd >= 0
+        (
+            storage_provider = 'local' AND
+            storage_tier = 'local' AND
+            estimated_monthly_cost_microusd = 0
+        ) OR (
+            storage_provider IN ('crusoe', 'oracle') AND
+            storage_tier = 'standard'
+        )
     ),
     CHECK (generation >= 1),
     CHECK (json_valid(metadata_json))

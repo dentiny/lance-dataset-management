@@ -23,14 +23,21 @@ Registers one successfully committed pipeline revision. The request includes:
 - Required pipeline-generated `idempotency_key`
 - Root URI, branch, Lance version, and optional manifest identity
 - Creation time, creator, and optional pipeline name
-- Retention and optional monthly cost estimate
+- Retention and required storage provider: Crusoe, Oracle, or local
 
 The catalog assigns a UUIDv7 for a new root. Retrying an idempotency key with an
 equivalent request returns the original revision. Reusing the key with a
 different request returns `ALREADY_EXISTS`.
 
 The manager validates that the submitted Lance root, branch, and version exist
-before publishing metadata.
+and obtains storage bytes before publishing metadata. The caller does not
+provide cost:
+
+- Crusoe and Oracle use their configured standard-tier monthly GiB rates.
+- Local always returns `0` micro-USD per month.
+
+The response includes provider, tier, input storage bytes, estimated monthly
+cost, estimation timestamp, and estimator/pricing version.
 
 ## ListRevisions
 

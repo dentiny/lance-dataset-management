@@ -27,7 +27,6 @@ enabled as part of M1.
 
 ## Deferred capabilities
 
-- [ ] Add cross-dataset pipeline lineage
 - [ ] Add PostgreSQL or Spanner persistence adapters
 - [ ] Add safe registration and cleanup pins for external-root shallow clones
 - [ ] Add authentication and authorization

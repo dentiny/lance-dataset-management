@@ -17,6 +17,7 @@ apps/
 crates/
   domain/                Backend-independent identities and state
   catalog/               Repository, Lance, and cleanup ports
+  cost-estimator/        Local, Crusoe, and Oracle cost estimators
   grpc-api/              Generated protobuf messages and service stubs
   client-sdk/            Supported Rust gRPC client
   persistence-sqlite/    SQLite metadata adapter

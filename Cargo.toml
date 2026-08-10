@@ -4,6 +4,7 @@ members = [
     "apps/reconciler",
     "crates/catalog",
     "crates/client-sdk",
+    "crates/cost-estimator",
     "crates/domain",
     "crates/grpc-api",
     "crates/lance-adapter",

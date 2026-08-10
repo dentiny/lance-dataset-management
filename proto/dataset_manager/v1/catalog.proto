@@ -32,6 +32,19 @@ enum ReconciliationState {
   RECONCILIATION_STATE_DEAD = 6;
 }
 
+enum StorageProvider {
+  STORAGE_PROVIDER_UNSPECIFIED = 0;
+  STORAGE_PROVIDER_CRUSOE = 1;
+  STORAGE_PROVIDER_ORACLE = 2;
+  STORAGE_PROVIDER_LOCAL = 3;
+}
+
+enum StorageTier {
+  STORAGE_TIER_UNSPECIFIED = 0;
+  STORAGE_TIER_STANDARD = 1;
+  STORAGE_TIER_LOCAL = 2;
+}
+
 message DatasetRevision {
   RevisionKey key = 1;
   string root_uri = 2;
@@ -41,14 +54,18 @@ message DatasetRevision {
   optional string pipeline_name = 6;
   uint64 retention_seconds = 7;
   int64 deletion_at_ms = 8;
-  optional uint64 estimated_monthly_cost_microusd = 9;
-  optional int64 cost_estimated_at_ms = 10;
+  uint64 estimated_monthly_cost_microusd = 9;
+  int64 cost_estimated_at_ms = 10;
   DatasetState state = 11;
   uint64 generation = 12;
   int64 registered_at_ms = 13;
   int64 updated_at_ms = 14;
   optional int64 actually_deleted_at_ms = 15;
   ReconciliationState reconciliation_state = 16;
+  StorageProvider storage_provider = 17;
+  StorageTier storage_tier = 18;
+  uint64 storage_bytes = 19;
+  string cost_estimator_version = 20;
 }
 
 message RegisterRevisionRequest {
@@ -62,8 +79,8 @@ message RegisterRevisionRequest {
   string creator = 8;
   optional string pipeline_name = 9;
   uint64 retention_seconds = 10;
-  optional uint64 estimated_monthly_cost_microusd = 11;
-  optional int64 cost_estimated_at_ms = 12;
+  reserved 11, 12;
+  StorageProvider storage_provider = 13;
 }
 
 message RegisterRevisionResponse {

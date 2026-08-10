@@ -106,6 +106,7 @@ name = "dataset-manager"
 version = "0.1.0"
 dependencies = [
  "dataset-manager-catalog",
+ "dataset-manager-cost-estimator",
  "dataset-manager-domain",
  "dataset-manager-grpc-api",
  "dataset-manager-lance-adapter",
@@ -125,6 +126,15 @@ version = "0.1.0"
 dependencies = [
  "dataset-manager-grpc-api",
  "tonic",
+]
+
+[[package]]
+name = "dataset-manager-cost-estimator"
+version = "0.1.0"
+dependencies = [
+ "dataset-manager-catalog",
+ "dataset-manager-domain",
+ "futures-lite",
 ]
 
 [[package]]
@@ -228,6 +238,25 @@ name = "futures-core"
 version = "0.3.33"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2cd50c473c80f6d7c3670a752354b8e569b1a7cbfdc0419ec88e5edad85e0dc7"
+
+[[package]]
+name = "futures-io"
+version = "0.3.33"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4577ecaa3c4f96589d473f679a71b596316f6641bc350038b962a5daf0085d7a"
+
+[[package]]
+name = "futures-lite"
+version = "2.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f78e10609fe0e0b3f4157ffab1876319b5b0db102a2c60dc4626306dc46b44ad"
+dependencies = [
+ "fastrand",
+ "futures-core",
+ "futures-io",
+ "parking",
+ "pin-project-lite",
+]
 
 [[package]]
 name = "futures-sink"
@@ -487,6 +516,12 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+
+[[package]]
+name = "parking"
+version = "2.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
 
 [[package]]
 name = "percent-encoding"
