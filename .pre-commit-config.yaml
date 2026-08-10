@@ -1,0 +1,19 @@
+repos:
+  - repo: https://github.com/doublify/pre-commit-rust
+    rev: v1.0
+    hooks:
+      - id: fmt
+  - repo: local
+    hooks:
+      - id: cargo-sort
+        name: cargo-sort
+        language: system
+        files: '\.toml$'
+        entry: cargo sort --workspace
+        pass_filenames: false
+      - id: clippy-check-fix
+        name: clippy-check-fix
+        language: system
+        files: '\.rs$'
+        entry: bash -c 'cargo clippy --workspace --all-targets -- -D warnings || cargo clippy --workspace --all-targets --fix --allow-dirty --allow-staged'
+        pass_filenames: false

@@ -38,7 +38,7 @@ pub(crate) fn engine_with_config(
 
 pub(crate) fn config(max_concurrency: u16) -> ReconcilerConfig {
     ReconcilerConfig {
-        poll_interval: Duration::from_secs(300),
+        poll_interval: Duration::from_mins(5),
         lease_duration: Duration::from_secs(1),
         cleanup_timeout: Duration::from_millis(100),
         max_concurrency,

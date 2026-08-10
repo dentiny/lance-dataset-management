@@ -8,7 +8,7 @@ revision details, and retention form without first publishing a Lance dataset.
 
 ## Start the preview
 
-Prerequisite: Rust 1.85 or newer.
+Prerequisite: Rust 1.97 or newer.
 
 From the repository root, run:
 
