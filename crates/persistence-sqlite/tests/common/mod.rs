@@ -28,7 +28,7 @@ impl TestDatabase {
     }
 }
 
-pub fn registration(root_uri: &str, branch: &str, version: u64) -> RegisterRevision {
+pub fn get_registration_request(root_uri: &str, branch: &str, version: u64) -> RegisterRevision {
     let creation_timestamp = i64::try_from(version).expect("version fits timestamp") * 1_000;
     RegisterRevision {
         root_uri: root_uri.to_owned(),

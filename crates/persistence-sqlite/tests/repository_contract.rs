@@ -1,6 +1,6 @@
 mod common;
 
-use common::{TestDatabase, registration};
+use common::{TestDatabase, get_registration_request};
 use dataset_manager_catalog::{
     CatalogErrorKind, ClaimTasks, CompleteTask, MetadataRepository, RevisionFilter, RevisionQuery,
     UpdateRetention,
@@ -18,7 +18,7 @@ async fn registration_and_retention_contract() {
 
     let finite = database
         .repository
-        .register_revision(registration(
+        .register_revision(get_registration_request(
             /*root_uri=*/ ROOT_URI, /*branch=*/ "feature", /*version=*/ 1,
         ))
         .await
@@ -28,7 +28,7 @@ async fn registration_and_retention_contract() {
         Some(TimestampMillis(61_000))
     );
 
-    let mut forever_request = registration(
+    let mut forever_request = get_registration_request(
         /*root_uri=*/ ROOT_URI, /*branch=*/ "main", /*version=*/ 2,
     );
     forever_request.retention = None;
@@ -49,7 +49,7 @@ async fn registration_and_retention_contract() {
 
     let duplicate = database
         .repository
-        .register_revision(registration(
+        .register_revision(get_registration_request(
             /*root_uri=*/ ROOT_URI, /*branch=*/ "feature", /*version=*/ 1,
         ))
         .await
@@ -85,6 +85,18 @@ async fn registration_and_retention_contract() {
     );
     assert_eq!(task_count(&database).await, 1);
 
+    let overflow = database
+        .repository
+        .update_retention(UpdateRetention {
+            key: finite.key.clone(),
+            retention: Some(RetentionSeconds(i64::MAX as u64)),
+            expected_update_timestamp: finite_again.update_timestamp,
+            now: TimestampMillis(4_000),
+        })
+        .await
+        .expect_err("overflowing retention must fail");
+    assert_eq!(overflow.kind, CatalogErrorKind::InvalidInput);
+
     let stale = database
         .repository
         .update_retention(UpdateRetention {
@@ -101,7 +113,7 @@ async fn registration_and_retention_contract() {
 #[tokio::test]
 async fn claims_are_exclusive_and_complete_atomically() {
     let database = TestDatabase::new(4).await;
-    let mut request = registration(
+    let mut request = get_registration_request(
         /*root_uri=*/ ROOT_URI, /*branch=*/ "feature", /*version=*/ 1,
     );
     request.retention = Some(RetentionSeconds(1));
@@ -168,7 +180,7 @@ async fn claims_are_exclusive_and_complete_atomically() {
 async fn list_contract() {
     let database = TestDatabase::new(2).await;
     for version in 1..=55 {
-        let mut request = registration(
+        let mut request = get_registration_request(
             /*root_uri=*/ ROOT_URI, /*branch=*/ "main", /*version=*/ version,
         );
         request.retention = (version != 1).then_some(RetentionSeconds(100));

@@ -29,10 +29,9 @@ on-disk database.
 
 ## M2 — Catalog service
 
-Implement the tonic gRPC server, post-commit registration, UUIDv7 assignment,
-read-only Lance validation, provider-selected cost estimation,
-list/detail/retention RPCs, standard gRPC health checks, errors, deadlines,
-and tracing.
+Implement the tonic gRPC server, post-commit registration, read-only Lance
+validation, provider-selected cost estimation, list/detail/retention RPCs,
+standard gRPC health checks, errors, and deadlines.
 
 Success means a real committed Lance revision can be registered, invalid
 references leave no partial metadata, the Rust SDK passes service integration
@@ -41,8 +40,7 @@ tests, and RPC handlers contain no SQL.
 ## M3 — Management UI
 
 Implement server-rendered pages for the newest 50 revisions, filters, sorting,
-human-readable overall storage size, revision details, task state, and retention
-updates.
+human-readable overall storage size, revision details, and retention updates.
 
 Success means every agreed workflow works without JavaScript and retention
 editing is unavailable after a revision leaves the active state.

@@ -5,9 +5,9 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestones 0 and 1 establish the contracts and the tested on-disk `SQLite`
-metadata repository. Service, UI, and reconciliation binaries are implemented
-in later milestones.
+Milestones 0 through 2 provide the contracts, tested on-disk `SQLite`
+repository, read-only Lance inspection, and tonic gRPC catalog service. The UI
+and reconciliation worker are implemented in later milestones.
 
 ## Workspace
 
@@ -46,3 +46,15 @@ cargo fmt --check
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 ```
+
+Run the manager with local cost estimation:
+
+```sh
+DATASET_MANAGER_DATABASE_URL=sqlite://dataset-manager.db \
+cargo run -p dataset-manager
+```
+
+The service listens on `127.0.0.1:50051` by default. Set
+`DATASET_MANAGER_ADDRESS` to change it. Crusoe and Oracle registration are
+enabled when `CRUSOE_MONTHLY_MICRO_USD_PER_GIB` and
+`ORACLE_MONTHLY_MICRO_USD_PER_GIB` are configured, respectively.

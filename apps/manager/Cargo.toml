@@ -13,6 +13,15 @@ dataset-manager-domain = { path = "../../crates/domain" }
 dataset-manager-grpc-api = { path = "../../crates/grpc-api" }
 dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }
 dataset-manager-persistence-sqlite = { path = "../../crates/persistence-sqlite" }
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "signal"] }
+tonic = "0.14.5"
+tonic-health = "0.14.5"
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+dataset-manager-client = { path = "../../crates/client-sdk" }
+tempfile = "3.27.0"
+tokio = { version = "1.53.1", features = ["net", "sync"] }
+tokio-stream = { version = "0.1.19", features = ["net"] }

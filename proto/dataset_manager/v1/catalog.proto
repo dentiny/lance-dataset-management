@@ -22,15 +22,6 @@ enum DatasetState {
   DATASET_STATE_DELETED = 3;
 }
 
-enum ReconciliationState {
-  RECONCILIATION_STATE_UNSPECIFIED = 0;
-  RECONCILIATION_STATE_SCHEDULED = 1;
-  RECONCILIATION_STATE_LEASED = 2;
-  RECONCILIATION_STATE_GC_PENDING = 3;
-  RECONCILIATION_STATE_SUCCEEDED = 4;
-  RECONCILIATION_STATE_FAILED = 5;
-}
-
 enum StorageProvider {
   STORAGE_PROVIDER_UNSPECIFIED = 0;
   STORAGE_PROVIDER_CRUSOE = 1;
@@ -51,9 +42,7 @@ message DatasetRevision {
   int64 registered_at_ms = 9;
   int64 update_timestamp_ms = 10;
   optional int64 actually_deleted_at_ms = 11;
-  // Absent when retained forever and no reconciliation task exists.
-  optional ReconciliationState reconciliation_state = 12;
-  uint64 storage_bytes = 13;
+  uint64 storage_bytes = 12;
 }
 
 message RegisterRevisionRequest {
