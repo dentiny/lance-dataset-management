@@ -78,7 +78,6 @@ fn parse_reconciliation_state(value: &str) -> CatalogResult<ReconciliationState>
     match value {
         "scheduled" => Ok(ReconciliationState::Scheduled),
         "leased" => Ok(ReconciliationState::Leased),
-        "gc_pending" => Ok(ReconciliationState::GcPending),
         "succeeded" => Ok(ReconciliationState::Succeeded),
         "failed" => Ok(ReconciliationState::Failed),
         _ => Err(invalid_row(format!(

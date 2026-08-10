@@ -1,7 +1,6 @@
 use dataset_manager::CatalogService;
 use dataset_manager_catalog::{
-    BoxFuture, BranchSnapshot, CatalogResult, CostEstimator, InspectedRevision, LanceInspector,
-    MetadataRepository,
+    BoxFuture, CatalogResult, CostEstimator, InspectedRevision, LanceInspector, MetadataRepository,
 };
 use dataset_manager_client::DatasetManagerClient;
 use dataset_manager_client::proto::{
@@ -163,13 +162,5 @@ impl LanceInspector for FakeInspector {
                 exists: version != 99,
             })
         })
-    }
-
-    fn inspect_branch(
-        &self,
-        _root_uri: &str,
-        _branch: &BranchName,
-    ) -> BoxFuture<'_, CatalogResult<BranchSnapshot>> {
-        unreachable!("branch inspection is not used by M2")
     }
 }

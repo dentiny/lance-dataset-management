@@ -12,9 +12,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 pub use cost::{CostEstimationRequest, CostEstimator};
 pub use error::{CatalogError, CatalogErrorKind, CatalogResult};
-pub use lance::{
-    BranchSnapshot, CleanupResult, InspectedRevision, LanceInspector, RevisionCleaner,
-};
+pub use lance::{CleanupResult, InspectedRevision, LanceInspector, RevisionCleaner};
 pub use repository::{
     ClaimTasks, CompleteTask, FailTask, MetadataRepository, RegisterRevision, RevisionFilter,
     RevisionQuery, UpdateRetention,

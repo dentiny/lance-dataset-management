@@ -4,7 +4,6 @@ use crate::{LanceDatasetVersionId, TimestampMillis};
 pub enum ReconciliationState {
     Scheduled,
     Leased,
-    GcPending,
     Succeeded,
     Failed,
 }

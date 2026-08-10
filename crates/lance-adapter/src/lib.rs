@@ -1,10 +1,10 @@
-//! Lance inspection and leaf-branch cleanup adapter boundary.
+//! Lance inspection and branch cleanup adapter boundary.
 //!
-//! M2 adds read-only revision inspection. M5 adds destructive cleanup.
+//! M2 adds read-only revision inspection. M4 adds destructive cleanup.
 
 use dataset_manager_catalog::{
-    BoxFuture, BranchSnapshot, CatalogError, CatalogErrorKind, CatalogResult, InspectedRevision,
-    LanceInspector,
+    BoxFuture, CatalogError, CatalogErrorKind, CatalogResult, CleanupResult, InspectedRevision,
+    LanceInspector, RevisionCleaner,
 };
 use dataset_manager_domain::BranchName;
 use futures::StreamExt;
@@ -62,7 +62,7 @@ impl LanceInspector for LanceDatasetAdapter {
                 Err(error) => return Err(lance_error(&error)),
             };
 
-            if !allow_external_shallow_clones && !dataset.manifest().base_paths.is_empty() {
+            if !allow_external_shallow_clones && has_external_base_path(&dataset, &root_uri) {
                 return Err(catalog_error(
                     CatalogErrorKind::Unsupported,
                     "external-root shallow clones are not supported",
@@ -75,19 +75,41 @@ impl LanceInspector for LanceDatasetAdapter {
             })
         })
     }
+}
 
-    fn inspect_branch(
+impl RevisionCleaner for LanceDatasetAdapter {
+    fn delete_branch(
         &self,
-        _root_uri: &str,
-        _branch: &BranchName,
-    ) -> BoxFuture<'_, CatalogResult<BranchSnapshot>> {
-        Box::pin(async {
-            Err(catalog_error(
-                CatalogErrorKind::Unsupported,
-                "branch topology inspection arrives in M5",
-            ))
+        root_uri: &str,
+        branch: &BranchName,
+    ) -> BoxFuture<'_, CatalogResult<CleanupResult>> {
+        let root_uri = root_uri.to_owned();
+        let branch = branch.as_str().to_owned();
+        Box::pin(async move {
+            let mut dataset = Dataset::open(&root_uri)
+                .await
+                .map_err(|error| lance_error(&error))?;
+            dataset
+                .delete_branch(&branch)
+                .await
+                .map_err(|error| lance_error(&error))?;
+            Ok(CleanupResult {
+                branch_was_absent: false,
+                result_json: r#"{"branch_was_absent":false}"#.to_owned(),
+            })
         })
     }
+}
+
+fn has_external_base_path(dataset: &Dataset, root_uri: &str) -> bool {
+    let root = root_uri.trim_end_matches('/');
+    dataset.manifest().base_paths.values().any(|base| {
+        let path = base.path.trim_end_matches('/');
+        path != root
+            && !path
+                .strip_prefix(root)
+                .is_some_and(|suffix| suffix.starts_with('/'))
+    })
 }
 
 async fn revision_storage_bytes(dataset: &Dataset) -> CatalogResult<u64> {
@@ -184,10 +206,12 @@ fn catalog_error(kind: CatalogErrorKind, message: impl Into<String>) -> CatalogE
 #[cfg(test)]
 mod tests {
     use super::{LanceAdapterConfig, LanceDatasetAdapter};
-    use dataset_manager_catalog::LanceInspector;
+    use dataset_manager_catalog::{LanceInspector, RevisionCleaner};
     use dataset_manager_domain::BranchName;
     use lance::Dataset;
-    use lance::deps::arrow_array::{ArrayRef, Int32Array, RecordBatch, RecordBatchIterator};
+    use lance::deps::arrow_array::{
+        ArrayRef, Int32Array, RecordBatch, RecordBatchIterator, RecordBatchReader,
+    };
     use lance::deps::arrow_schema::{DataType, Field, Schema};
     use std::sync::Arc;
     use tempfile::TempDir;
@@ -196,18 +220,7 @@ mod tests {
     async fn inspects_a_real_committed_revision() {
         let directory = TempDir::new().expect("temp directory");
         let uri = directory.path().join("example.lance");
-        let schema = Arc::new(Schema::new(vec![Field::new(
-            "value",
-            DataType::Int32,
-            false,
-        )]));
-        let batch = RecordBatch::try_new(
-            Arc::clone(&schema),
-            vec![Arc::new(Int32Array::from(vec![1, 2, 3])) as ArrayRef],
-        )
-        .expect("record batch");
-        let reader = RecordBatchIterator::new(vec![Ok(batch)], schema);
-        Dataset::write(reader, uri.to_str().expect("dataset URI"), None)
+        Dataset::write(test_reader(), uri.to_str().expect("dataset URI"), None)
             .await
             .expect("write Lance dataset");
 
@@ -224,5 +237,54 @@ mod tests {
             .await
             .expect("inspect missing revision");
         assert!(!missing.exists);
+    }
+
+    #[tokio::test]
+    async fn deletes_a_real_lance_branch() {
+        let directory = TempDir::new().expect("temp directory");
+        let uri = directory.path().join("branches.lance");
+        let root_uri = uri.to_str().expect("dataset URI");
+        let mut dataset = Dataset::write(test_reader(), root_uri, None)
+            .await
+            .expect("write Lance dataset");
+        let feature = BranchName::new("feature").expect("branch");
+        dataset
+            .create_branch(feature.as_str(), 1, None)
+            .await
+            .expect("create branch");
+
+        let adapter = LanceDatasetAdapter::new(LanceAdapterConfig::default());
+        let inspected = adapter
+            .inspect_revision(root_uri, &feature, 1)
+            .await
+            .expect("ordinary Lance branches are supported");
+        assert!(inspected.exists);
+
+        let result = adapter
+            .delete_branch(root_uri, &feature)
+            .await
+            .expect("delete branch");
+        assert!(!result.branch_was_absent);
+        assert!(
+            dataset
+                .list_branches()
+                .await
+                .expect("list branches")
+                .is_empty()
+        );
+    }
+
+    fn test_reader() -> impl RecordBatchReader + Send {
+        let schema = Arc::new(Schema::new(vec![Field::new(
+            "value",
+            DataType::Int32,
+            false,
+        )]));
+        let batch = RecordBatch::try_new(
+            Arc::clone(&schema),
+            vec![Arc::new(Int32Array::from(vec![1, 2, 3])) as ArrayRef],
+        )
+        .expect("record batch");
+        RecordBatchIterator::new(vec![Ok(batch)], schema)
     }
 }

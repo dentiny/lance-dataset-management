@@ -47,17 +47,11 @@ editing is unavailable after a revision leaves the active state.
 
 ## M4 — Reconciliation engine
 
-Implement polling, bounded concurrency, long lease timestamps, terminal failure
-recording, shutdown, and crash recovery around a scripted fake cleaner.
+Implement polling, a bounded task queue, bounded concurrency, long lease
+timestamps, terminal failure recording, crash recovery, and normal Lance branch
+deletion. Rely on Lance's own deletion validation.
 
 Success means active leases prevent duplicate claims, retention extension
-prevents deletion, and failures at each work boundary are recorded clearly.
-
-## M5 — Lance leaf-branch deletion
-
-Implement topology inspection and normal Lance branch deletion. Reject `main`,
-non-head versions, child branches, tags, active managed revisions, and topology
-changes. External-root shallow clones remain unsupported.
-
-Success means only an eligible expired leaf branch is deleted, blocked branches
-move to `gc_pending`, and force deletion is never used.
+prevents deletion, Lance deletion succeeds or its error is retained on the
+failed task, failures at each work boundary are recorded clearly, and force
+deletion is never used.

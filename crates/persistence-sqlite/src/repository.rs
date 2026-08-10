@@ -261,9 +261,15 @@ impl MetadataRepository for SqliteMetadataRepository {
                     SELECT tasks.root_uri, tasks.branch, tasks.version
                     FROM reconciliation_tasks AS tasks
                     JOIN datasets USING (root_uri, branch, version)
-                    WHERE tasks.state = 'scheduled'
-                      AND tasks.scheduled_at_ms <= ?
-                      AND datasets.state = 'active'
+                    WHERE (
+                        tasks.state = 'scheduled'
+                        AND tasks.scheduled_at_ms <= ?
+                        AND datasets.state = 'active'
+                    ) OR (
+                        tasks.state = 'leased'
+                        AND tasks.lease_until_ms < ?
+                        AND datasets.state = 'expired'
+                    )
                     ORDER BY tasks.scheduled_at_ms, tasks.root_uri,
                              tasks.branch, tasks.version
                     LIMIT ?
@@ -278,6 +284,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                 RETURNING {TASK_COLUMNS}"
             );
             let rows = sqlx::query(&claim)
+                .bind(request.now.0)
                 .bind(request.now.0)
                 .bind(i64::from(request.limit))
                 .bind(request.lease_until.0)
@@ -297,7 +304,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             });
 
             for task in &tasks {
-                let result = sqlx::query(
+                sqlx::query(
                     "UPDATE datasets
                      SET state = 'expired',
                          update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
@@ -311,12 +318,6 @@ impl MetadataRepository for SqliteMetadataRepository {
                 .execute(&mut *transaction)
                 .await
                 .map_err(storage_error)?;
-                if result.rows_affected() != 1 {
-                    return Err(catalog_error(
-                        CatalogErrorKind::Storage,
-                        "claimed task did not have one active dataset",
-                    ));
-                }
             }
 
             transaction.commit().await.map_err(storage_error)?;
@@ -335,15 +336,6 @@ impl MetadataRepository for SqliteMetadataRepository {
             )
             .await
         })
-    }
-
-    fn mark_gc_pending(
-        &self,
-        key: LanceDatasetVersionId,
-        reason: String,
-        now: TimestampMillis,
-    ) -> BoxFuture<'_, CatalogResult<()>> {
-        Box::pin(async move { transition_task(&self.pool, &key, "gc_pending", &reason, now).await })
     }
 
     fn complete_task(&self, request: CompleteTask) -> BoxFuture<'_, CatalogResult<()>> {

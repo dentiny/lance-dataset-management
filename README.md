@@ -5,9 +5,9 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestones 0 through 2 provide the contracts, tested on-disk `SQLite`
-repository, read-only Lance inspection, and tonic gRPC catalog service. The UI
-and reconciliation worker are implemented in later milestones.
+Milestones 0 through 2 and 4 provide the contracts, tested on-disk `SQLite`
+repository, tonic gRPC catalog service, lease-safe reconciliation, and normal
+Lance branch deletion. The management UI remains later work.
 
 ## Workspace
 
@@ -22,7 +22,7 @@ crates/
   grpc-api/              Generated protobuf messages and service stubs
   client-sdk/            Supported Rust gRPC client
   persistence-sqlite/    SQLite metadata adapter
-  lance-adapter/         Lance inspection and leaf-branch deletion
+  lance-adapter/         Lance inspection and branch deletion
 proto/                   Versioned client/server protocol
 docs/                    Architecture, API, and milestone contracts
 migrations/sqlite/       Canonical SQLite schema
@@ -35,6 +35,7 @@ per revision; forever-retained revisions have no task.
 ## Design documents
 
 - [Initial architecture](docs/architecture.md)
+- [Reconciliation design](docs/reconciliation.md)
 - [V1 gRPC contract](docs/api-v1.md)
 - [Delivery milestones](docs/milestones.md)
 - [Roadmap and deferred work](TODO.md)
@@ -50,11 +51,26 @@ cargo clippy --workspace --all-targets -- -D warnings
 Run the manager with local cost estimation:
 
 ```sh
-DATASET_MANAGER_DATABASE_URL=sqlite://dataset-manager.db \
-cargo run -p dataset-manager
+cargo run -p dataset-manager -- \
+  --database-url sqlite://dataset-manager.db
 ```
 
-The service listens on `127.0.0.1:50051` by default. Set
-`DATASET_MANAGER_ADDRESS` to change it. Crusoe and Oracle registration are
-enabled when `CRUSOE_MONTHLY_MICRO_USD_PER_GIB` and
-`ORACLE_MONTHLY_MICRO_USD_PER_GIB` are configured, respectively.
+The service listens on `127.0.0.1:50051` by default. Use `--address` to change
+it. Crusoe and Oracle registration are enabled with
+`--crusoe-monthly-micro-usd-per-gib` and
+`--oracle-monthly-micro-usd-per-gib`, respectively.
+
+Run the reconciler against the same database:
+
+```sh
+cargo run -p dataset-reconciler -- \
+  --database-url sqlite://dataset-manager.db
+```
+
+The worker performs normal Lance branch deletion. Poll interval, lease duration,
+cleanup timeout, connection count, and concurrency are configurable through
+command-line flags; run `dataset-reconciler --help` for the full list.
+Concurrency defaults to 256 workers and is capped at 256; the worker claims
+at most 256 tasks per scan and passes them through a bounded queue. The polling
+interval defaults to and is bounded below by 300 seconds. Cleanup timeout
+defaults to 30 seconds via `--cleanup-timeout-ms`.

@@ -7,10 +7,18 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+clap = { version = "4.6.6", features = ["derive"] }
 dataset-manager-catalog = { path = "../../crates/catalog" }
 dataset-manager-domain = { path = "../../crates/domain" }
 dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }
 dataset-manager-persistence-sqlite = { path = "../../crates/persistence-sqlite" }
+futures = "0.3"
+tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+sqlx = { version = "0.8.6", default-features = false, features = ["runtime-tokio", "sqlite"] }
+tempfile = "3.27.0"
+tokio = { version = "1.53.1", features = ["sync"] }

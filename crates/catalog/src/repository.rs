@@ -138,11 +138,12 @@ pub trait MetadataRepository: Send + Sync {
         request: UpdateRetention,
     ) -> BoxFuture<'_, CatalogResult<DatasetRevision>>;
 
-    /// Atomically leases up to `limit` scheduled tasks due at or before `now`
-    /// and changes their active revisions to expired.
+    /// Atomically leases up to `limit` scheduled tasks due at or before `now`,
+    /// plus tasks whose previous lease expired before `now`. Newly claimed
+    /// active revisions are changed to expired.
     ///
-    /// Claimed tasks receive the supplied exclusive lease deadline. V1 does not
-    /// reclaim expired leases automatically.
+    /// Claimed tasks receive the supplied exclusive lease deadline. A lease is
+    /// still active when its deadline equals `now`.
     ///
     /// # Errors
     ///
@@ -162,21 +163,6 @@ pub trait MetadataRepository: Send + Sync {
     ///
     /// Returns `StaleLease` when the task is not leased or its lease expired.
     fn fail_task(&self, request: FailTask) -> BoxFuture<'_, CatalogResult<()>>;
-
-    /// Marks an actively leased task as blocked by a cleanup safety condition.
-    ///
-    /// The lease is cleared, the reason is retained, and no physical deletion
-    /// is recorded. The associated revision remains expired.
-    ///
-    /// # Errors
-    ///
-    /// Returns `StaleLease` when the task is not leased or its lease expired.
-    fn mark_gc_pending(
-        &self,
-        key: LanceDatasetVersionId,
-        reason: String,
-        now: TimestampMillis,
-    ) -> BoxFuture<'_, CatalogResult<()>>;
 
     /// Atomically records successful cleanup and marks the revision deleted.
     ///

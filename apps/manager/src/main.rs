@@ -1,5 +1,6 @@
 //! Dataset metadata gRPC server.
 
+use clap::Parser;
 use dataset_manager::CatalogService;
 use dataset_manager_catalog::{CostEstimator, LanceInspector, MetadataRepository};
 use dataset_manager_cost_estimator::{
@@ -8,22 +9,36 @@ use dataset_manager_cost_estimator::{
 use dataset_manager_grpc_api::v1::dataset_catalog_service_server::DatasetCatalogServiceServer;
 use dataset_manager_lance_adapter::{LanceAdapterConfig, LanceDatasetAdapter};
 use dataset_manager_persistence_sqlite::{SqliteCatalogConfig, SqliteMetadataRepository};
-use std::env;
 use std::error::Error;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tonic::transport::Server;
 
+const DEFAULT_ADDRESS: &str = "127.0.0.1:50051";
+const DEFAULT_DATABASE_URL: &str = "sqlite://dataset-manager.db";
+const DEFAULT_MAX_CONNECTIONS: u32 = 8;
+
+#[derive(Debug, Parser)]
+struct Args {
+    #[arg(long, default_value = DEFAULT_ADDRESS)]
+    address: SocketAddr,
+    #[arg(long, default_value = DEFAULT_DATABASE_URL)]
+    database_url: String,
+    #[arg(long, default_value_t = DEFAULT_MAX_CONNECTIONS)]
+    max_connections: u32,
+    #[arg(long)]
+    crusoe_monthly_micro_usd_per_gib: Option<u64>,
+    #[arg(long)]
+    oracle_monthly_micro_usd_per_gib: Option<u64>,
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let address: SocketAddr = environment("DATASET_MANAGER_ADDRESS", "127.0.0.1:50051").parse()?;
+    let args = Args::parse();
     let repository = Arc::new(
         SqliteMetadataRepository::connect(SqliteCatalogConfig {
-            database_url: environment(
-                "DATASET_MANAGER_DATABASE_URL",
-                "sqlite://dataset-manager.db",
-            ),
-            max_connections: parse_environment("DATASET_MANAGER_MAX_CONNECTIONS", 8)?,
+            database_url: args.database_url.clone(),
+            max_connections: args.max_connections,
         })
         .await?,
     );
@@ -34,7 +49,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let service = CatalogService::new(
         Arc::clone(&repository) as Arc<dyn MetadataRepository>,
         inspector,
-        estimators()?,
+        estimators(&args)?,
     )?;
     let catalog_server = DatasetCatalogServiceServer::new(service);
     let (health_reporter, health_service) = tonic_health::server::health_reporter();
@@ -45,42 +60,20 @@ async fn main() -> Result<(), Box<dyn Error>> {
     Server::builder()
         .add_service(health_service)
         .add_service(catalog_server)
-        .serve_with_shutdown(address, shutdown())
+        .serve_with_shutdown(args.address, shutdown())
         .await?;
     Ok(())
 }
 
-fn estimators() -> Result<Vec<Arc<dyn CostEstimator>>, Box<dyn Error>> {
+fn estimators(args: &Args) -> Result<Vec<Arc<dyn CostEstimator>>, Box<dyn Error>> {
     let mut estimators: Vec<Arc<dyn CostEstimator>> = vec![Arc::new(LocalCostEstimator)];
-    if let Some(rate) = optional_environment::<u64>("CRUSOE_MONTHLY_MICRO_USD_PER_GIB")? {
+    if let Some(rate) = args.crusoe_monthly_micro_usd_per_gib {
         estimators.push(Arc::new(CrusoeCostEstimator::new(rate)?));
     }
-    if let Some(rate) = optional_environment::<u64>("ORACLE_MONTHLY_MICRO_USD_PER_GIB")? {
+    if let Some(rate) = args.oracle_monthly_micro_usd_per_gib {
         estimators.push(Arc::new(OracleCostEstimator::new(rate)?));
     }
     Ok(estimators)
-}
-
-fn environment(name: &str, default: &str) -> String {
-    env::var(name).unwrap_or_else(|_| default.to_owned())
-}
-
-fn parse_environment<T>(name: &str, default: T) -> Result<T, T::Err>
-where
-    T: std::str::FromStr,
-{
-    env::var(name).map_or(Ok(default), |value| value.parse())
-}
-
-fn optional_environment<T>(name: &str) -> Result<Option<T>, Box<dyn Error>>
-where
-    T: std::str::FromStr,
-    T::Err: Error + 'static,
-{
-    env::var(name)
-        .ok()
-        .map(|value| value.parse().map_err(Into::into))
-        .transpose()
 }
 
 async fn shutdown() {

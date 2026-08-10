@@ -1,7 +1,7 @@
 use crate::{BoxFuture, CatalogResult};
 use dataset_manager_domain::BranchName;
 
-/// Read-only Lance state required for registration and deletion checks.
+/// Read-only Lance state required for registration.
 pub trait LanceInspector: Send + Sync {
     fn inspect_revision(
         &self,
@@ -9,12 +9,6 @@ pub trait LanceInspector: Send + Sync {
         branch: &BranchName,
         version: u64,
     ) -> BoxFuture<'_, CatalogResult<InspectedRevision>>;
-
-    fn inspect_branch(
-        &self,
-        root_uri: &str,
-        branch: &BranchName,
-    ) -> BoxFuture<'_, CatalogResult<BranchSnapshot>>;
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -23,20 +17,12 @@ pub struct InspectedRevision {
     pub exists: bool,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct BranchSnapshot {
-    pub branch: BranchName,
-    pub head_version: u64,
-    pub child_branches: Vec<BranchName>,
-    pub tagged_versions: Vec<u64>,
-}
-
-/// Destructive Lance operation. Implementations must revalidate before deleting.
+/// Destructive Lance branch operation.
 pub trait RevisionCleaner: Send + Sync {
-    fn delete_branch_version(
+    fn delete_branch(
         &self,
         root_uri: &str,
-        expected: BranchSnapshot,
+        branch: &BranchName,
     ) -> BoxFuture<'_, CatalogResult<CleanupResult>>;
 }
 
