@@ -6,13 +6,17 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["s3"]
+s3 = ["lance/aws"]
+
 [dependencies]
 dataset-manager-catalog = { path = "../catalog" }
 dataset-manager-domain = { path = "../domain" }
 futures = "0.3"
-lance = { version = "2.0.1", default-features = false, features = ["aws"] }
-lance-index = "2.0.1"
-lance-table = "2.0.1"
+lance = { version = "2.0.1", default-features = false }
+lance-index = { version = "2.0.1", default-features = false }
+lance-table = { version = "2.0.1", default-features = false }
 
 [lints]
 workspace = true

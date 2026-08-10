@@ -7,10 +7,10 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-askama = "0.14.0"
-axum = "0.8.9"
-chrono = "0.4.45"
-clap = { version = "4.6.6", features = ["derive"] }
+askama = { version = "0.14.0", default-features = false, features = ["derive", "std"] }
+axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "query", "tokio"] }
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+clap = { version = "4.6.6", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
 dataset-manager-catalog = { path = "../../crates/catalog" }
 dataset-manager-cost-estimator = { path = "../../crates/cost-estimator" }
 dataset-manager-domain = { path = "../../crates/domain" }

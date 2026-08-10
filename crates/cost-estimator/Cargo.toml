@@ -14,4 +14,4 @@ dataset-manager-domain = { path = "../domain" }
 workspace = true
 
 [dev-dependencies]
-futures-lite = "2.6.1"
+pollster = "1.0.1"
