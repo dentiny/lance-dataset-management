@@ -208,13 +208,12 @@ fn now() -> Result<TimestampMillis, Status> {
 fn status(error: CatalogError) -> Status {
     match error.kind {
         CatalogErrorKind::Conflict => Status::aborted(error.message),
-        CatalogErrorKind::FailedPrecondition | CatalogErrorKind::StaleLease => {
-            Status::failed_precondition(error.message)
-        }
+        CatalogErrorKind::FailedPrecondition
+        | CatalogErrorKind::StaleLease
+        | CatalogErrorKind::Unsupported => Status::failed_precondition(error.message),
         CatalogErrorKind::InvalidInput => Status::invalid_argument(error.message),
         CatalogErrorKind::NotFound => Status::not_found(error.message),
         CatalogErrorKind::Storage => Status::unavailable(error.message),
-        CatalogErrorKind::Unsupported => Status::internal(error.message),
     }
 }
 
@@ -222,5 +221,22 @@ fn catalog_error(kind: CatalogErrorKind, message: &str) -> CatalogError {
     CatalogError {
         kind,
         message: message.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{catalog_error, status};
+    use dataset_manager_catalog::CatalogErrorKind;
+    use tonic::Code;
+
+    #[test]
+    fn unsupported_catalog_errors_are_failed_preconditions() {
+        let status = status(catalog_error(
+            CatalogErrorKind::Unsupported,
+            "unsupported dataset",
+        ));
+
+        assert_eq!(status.code(), Code::FailedPrecondition);
     }
 }

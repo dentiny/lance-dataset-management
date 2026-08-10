@@ -85,6 +85,18 @@ async fn registration_and_retention_contract() {
     );
     assert_eq!(task_count(&database).await, 1);
 
+    let overflow = database
+        .repository
+        .update_retention(UpdateRetention {
+            key: finite.key.clone(),
+            retention: Some(RetentionSeconds(i64::MAX as u64)),
+            expected_update_timestamp: finite_again.update_timestamp,
+            now: TimestampMillis(4_000),
+        })
+        .await
+        .expect_err("overflowing retention must fail");
+    assert_eq!(overflow.kind, CatalogErrorKind::InvalidInput);
+
     let stale = database
         .repository
         .update_retention(UpdateRetention {

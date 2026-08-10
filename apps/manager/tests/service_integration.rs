@@ -57,6 +57,7 @@ async fn sdk_exercises_catalog_service_without_partial_registration() {
         .expect("registered revision");
     assert_eq!(registered.storage_bytes, 4_096);
     assert_eq!(registered.estimated_monthly_cost_microusd, 0);
+    assert_duplicate_registration_conflicts(&mut client).await;
 
     let listed = client
         .list_revisions(ListRevisionsRequest {
@@ -85,7 +86,7 @@ async fn sdk_exercises_catalog_service_without_partial_registration() {
 
     let updated = client
         .update_retention(UpdateRetentionRequest {
-            key: Some(key),
+            key: Some(key.clone()),
             retention_seconds: None,
             expected_update_timestamp_ms: registered.update_timestamp_ms,
         })
@@ -94,6 +95,16 @@ async fn sdk_exercises_catalog_service_without_partial_registration() {
         .revision
         .expect("updated revision");
     assert_eq!(updated.pending_deletion_timestamp_ms, None);
+
+    let overflow = client
+        .update_retention(UpdateRetentionRequest {
+            key: Some(key),
+            retention_seconds: Some(i64::MAX as u64),
+            expected_update_timestamp_ms: updated.update_timestamp_ms,
+        })
+        .await
+        .expect_err("overflowing retention");
+    assert_eq!(overflow.code(), Code::InvalidArgument);
 
     let invalid = client
         .register_revision(get_registration_request(/*version=*/ 99))
@@ -114,6 +125,14 @@ async fn sdk_exercises_catalog_service_without_partial_registration() {
     assert_eq!(missing, None);
 
     server.abort();
+}
+
+async fn assert_duplicate_registration_conflicts(client: &mut DatasetManagerClient) {
+    let duplicate = client
+        .register_revision(get_registration_request(/*version=*/ 1))
+        .await
+        .expect_err("duplicate registration");
+    assert_eq!(duplicate.code(), Code::Aborted);
 }
 
 fn get_registration_request(version: u64) -> RegisterRevisionRequest {

@@ -154,13 +154,26 @@ impl MetadataRepository for SqliteMetadataRepository {
             let version = sqlite_integer(request.key.version, "version")?;
 
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
+            let creation_timestamp: Option<i64> = sqlx::query_scalar(
+                "SELECT creation_timestamp_ms FROM datasets
+                 WHERE root_uri = ? AND branch = ? AND version = ?",
+            )
+            .bind(&request.key.root_uri)
+            .bind(request.key.branch.as_str())
+            .bind(version)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(storage_error)?;
+            let pending_deletion_timestamp = creation_timestamp
+                .map(|timestamp| {
+                    pending_deletion_timestamp(TimestampMillis(timestamp), request.retention)
+                })
+                .transpose()?
+                .flatten();
             let update = format!(
                 "UPDATE datasets
                  SET retention_seconds = ?,
-                     pending_deletion_timestamp = CASE
-                         WHEN ? IS NULL THEN NULL
-                         ELSE creation_timestamp_ms + ? * 1000
-                     END,
+                     pending_deletion_timestamp = ?,
                      update_timestamp_ms = ?
                  WHERE root_uri = ? AND branch = ? AND version = ?
                    AND state = 'active' AND update_timestamp_ms = ?
@@ -168,8 +181,7 @@ impl MetadataRepository for SqliteMetadataRepository {
             );
             let row = sqlx::query(&update)
                 .bind(retention_seconds)
-                .bind(retention_seconds)
-                .bind(retention_seconds)
+                .bind(pending_deletion_timestamp.map(|timestamp| timestamp.0))
                 .bind(request.now.0)
                 .bind(&request.key.root_uri)
                 .bind(request.key.branch.as_str())

@@ -92,27 +92,19 @@ impl LanceInspector for LanceDatasetAdapter {
 
 async fn revision_storage_bytes(dataset: &Dataset) -> CatalogResult<u64> {
     let manifest = dataset.manifest();
-    let manifest_size = match dataset.manifest_location().size {
-        Some(size) => size,
-        None => dataset
-            .object_store()
-            .size(&dataset.manifest_location().path)
-            .await
-            .map_err(|error| lance_error(&error))?,
-    };
-    let mut total = manifest_size;
+    let mut total = 0;
+    let mut missing_size_paths = Vec::new();
+    match dataset.manifest_location().size {
+        Some(size) => total = checked_add(total, size)?,
+        None => missing_size_paths.push(dataset.manifest_location().path.clone()),
+    }
 
     for fragment in manifest.fragments.iter() {
         for file in &fragment.files {
-            let size = match file.file_size_bytes.get() {
-                Some(size) => size.get(),
-                None => dataset
-                    .object_store()
-                    .size(&dataset.data_dir().child(file.path.as_str()))
-                    .await
-                    .map_err(|error| lance_error(&error))?,
-            };
-            total = checked_add(total, size)?;
+            match file.file_size_bytes.get() {
+                Some(size) => total = checked_add(total, size.get())?,
+                None => missing_size_paths.push(dataset.data_dir().child(file.path.as_str())),
+            }
         }
 
         if let Some(deletion) = &fragment.deletion_file {
@@ -123,17 +115,25 @@ async fn revision_storage_bytes(dataset: &Dataset) -> CatalogResult<u64> {
                 deletion.id,
                 deletion.file_type.suffix()
             );
-            let size = dataset
-                .object_store()
-                .size(&dataset.deletions_dir().child(filename))
-                .await
-                .map_err(|error| lance_error(&error))?;
-            total = checked_add(total, size)?;
+            missing_size_paths.push(dataset.deletions_dir().child(filename));
         }
 
         if let Some(RowIdMeta::External(file)) = &fragment.row_id_meta {
             total = checked_add(total, file.size)?;
         }
+    }
+
+    let object_store = dataset.object_store();
+    let mut sizes = futures::stream::iter(missing_size_paths)
+        .map(|path| async move {
+            object_store
+                .size(&path)
+                .await
+                .map_err(|error| lance_error(&error))
+        })
+        .buffer_unordered(object_store.io_parallelism());
+    while let Some(size) = sizes.next().await {
+        total = checked_add(total, size?)?;
     }
 
     let indices = dataset
