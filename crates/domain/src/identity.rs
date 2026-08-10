@@ -1,29 +1,5 @@
 use crate::DomainError;
 
-/// A stable catalog identifier assigned by the management service.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct DatasetId(String);
-
-impl DatasetId {
-    /// Creates a non-empty dataset identifier.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`DomainError::EmptyDatasetId`] when the value is empty.
-    pub fn new(value: impl Into<String>) -> Result<Self, DomainError> {
-        let value = value.into();
-        if value.is_empty() {
-            return Err(DomainError::EmptyDatasetId);
-        }
-        Ok(Self(value))
-    }
-
-    #[must_use]
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
 /// A case-sensitive Lance branch name. `main` is represented explicitly.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct BranchName(String);
@@ -57,7 +33,7 @@ impl BranchName {
 /// The globally unique catalog key for one managed pipeline output.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct LanceDatasetVersionId {
-    pub dataset_id: DatasetId,
+    pub root_uri: String,
     pub branch: BranchName,
     pub version: u64,
 }
@@ -67,17 +43,21 @@ impl LanceDatasetVersionId {
     ///
     /// # Errors
     ///
-    /// Returns [`DomainError::InvalidVersion`] when `version` is zero.
+    /// Returns an error when `root_uri` is empty or `version` is zero.
     pub fn new(
-        dataset_id: DatasetId,
+        root_uri: impl Into<String>,
         branch: BranchName,
         version: u64,
     ) -> Result<Self, DomainError> {
+        let root_uri = root_uri.into();
+        if root_uri.is_empty() {
+            return Err(DomainError::EmptyRootUri);
+        }
         if version == 0 {
             return Err(DomainError::InvalidVersion);
         }
         Ok(Self {
-            dataset_id,
+            root_uri,
             branch,
             version,
         })
@@ -86,12 +66,11 @@ impl LanceDatasetVersionId {
 
 #[cfg(test)]
 mod tests {
-    use super::{BranchName, DatasetId, LanceDatasetVersionId};
+    use super::{BranchName, LanceDatasetVersionId};
 
     #[test]
     fn rejects_zero_version() {
-        let dataset_id = DatasetId::new("dataset").expect("valid dataset ID");
-        let result = LanceDatasetVersionId::new(dataset_id, BranchName::main(), 0);
+        let result = LanceDatasetVersionId::new("file:///dataset", BranchName::main(), 0);
         assert!(result.is_err());
     }
 }

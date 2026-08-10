@@ -1,36 +1,34 @@
 use crate::error::{catalog_error, storage_error};
 use dataset_manager_catalog::{CatalogErrorKind, CatalogResult};
 use dataset_manager_domain::{
-    BranchName, CostEstimate, DatasetId, DatasetRevision, DatasetState, LanceDatasetVersionId,
-    MicroUsd, ReconciliationState, ReconciliationTask, RetentionSeconds, TimestampMillis,
+    BranchName, CostEstimate, DatasetRevision, DatasetState, LanceDatasetVersionId, MicroUsd,
+    ReconciliationState, ReconciliationTask, RetentionSeconds, TimestampMillis,
 };
 use sqlx::Row;
 use sqlx::sqlite::SqliteRow;
 
 pub(crate) const DATASET_COLUMNS: &str = "
-    dataset_id, branch, version, root_uri, creation_timestamp_ms, creator,
+    root_uri, branch, version, creation_timestamp_ms, creator,
     pipeline_name, retention_seconds, deletion_at_ms, storage_bytes,
     estimated_monthly_cost_microusd, state, registered_at_ms,
     update_timestamp_ms, actually_deleted_at_ms
 ";
 
 pub(crate) const TASK_COLUMNS: &str = "
-    dataset_id, branch, version, state, lease_until_ms, scheduled_at_ms,
+    root_uri, branch, version, state, lease_until_ms, scheduled_at_ms,
     status_reason, result_json, creation_timestamp_ms, update_timestamp_ms
 ";
 
 pub(crate) fn dataset_revision(row: &SqliteRow) -> CatalogResult<DatasetRevision> {
-    let dataset_id = DatasetId::new(required_text(row, "dataset_id")?)
-        .map_err(|error| invalid_row(error.to_string()))?;
+    let root_uri = required_text(row, "root_uri")?;
     let branch = BranchName::new(required_text(row, "branch")?)
         .map_err(|error| invalid_row(error.to_string()))?;
     let version = required_u64(row, "version")?;
-    let key = LanceDatasetVersionId::new(dataset_id, branch, version)
+    let key = LanceDatasetVersionId::new(root_uri, branch, version)
         .map_err(|error| invalid_row(error.to_string()))?;
 
     Ok(DatasetRevision {
         key,
-        root_uri: required_text(row, "root_uri")?,
         creation_timestamp: TimestampMillis(required_i64(row, "creation_timestamp_ms")?),
         creator: required_text(row, "creator")?,
         pipeline_name: optional_text(row, "pipeline_name")?,
@@ -48,14 +46,13 @@ pub(crate) fn dataset_revision(row: &SqliteRow) -> CatalogResult<DatasetRevision
 }
 
 pub(crate) fn reconciliation_task(row: &SqliteRow) -> CatalogResult<ReconciliationTask> {
-    let dataset_id = DatasetId::new(required_text(row, "dataset_id")?)
-        .map_err(|error| invalid_row(error.to_string()))?;
+    let root_uri = required_text(row, "root_uri")?;
     let branch = BranchName::new(required_text(row, "branch")?)
         .map_err(|error| invalid_row(error.to_string()))?;
     let version = required_u64(row, "version")?;
 
     Ok(ReconciliationTask {
-        key: LanceDatasetVersionId::new(dataset_id, branch, version)
+        key: LanceDatasetVersionId::new(root_uri, branch, version)
             .map_err(|error| invalid_row(error.to_string()))?,
         state: parse_reconciliation_state(&required_text(row, "state")?)?,
         lease_until: optional_i64(row, "lease_until_ms")?.map(TimestampMillis),

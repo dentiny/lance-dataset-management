@@ -7,13 +7,12 @@
 
 use crate::{BoxFuture, CatalogResult};
 use dataset_manager_domain::{
-    BranchName, CostEstimate, DatasetId, DatasetRevision, LanceDatasetVersionId,
-    ReconciliationTask, RetentionSeconds, SortDirection, SortField, TimestampMillis,
+    BranchName, CostEstimate, DatasetRevision, LanceDatasetVersionId, ReconciliationTask,
+    RetentionSeconds, SortDirection, SortField, TimestampMillis,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RegisterRevision {
-    pub dataset_id: DatasetId,
     pub root_uri: String,
     pub branch: BranchName,
     pub version: u64,
@@ -28,7 +27,6 @@ pub struct RegisterRevision {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RevisionFilter {
-    pub dataset_id: Option<DatasetId>,
     pub creator: Option<String>,
     pub creation_timestamp_start: Option<TimestampMillis>,
     pub creation_timestamp_end: Option<TimestampMillis>,

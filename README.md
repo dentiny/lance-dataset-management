@@ -28,7 +28,7 @@ docs/                    Architecture, API, and milestone contracts
 migrations/sqlite/       Canonical SQLite schema
 ```
 
-The central managed identity is `(dataset_id, branch, version)`. V1 stores one
+The central managed identity is `(root_uri, branch, version)`. V1 stores one
 row per pipeline-published revision and at most one durable reconciliation task
 per revision; forever-retained revisions have no task.
 

@@ -10,7 +10,7 @@ service DatasetCatalogService {
 }
 
 message LanceDatasetVersionId {
-  string dataset_id = 1;
+  string root_uri = 1;
   string branch = 2;
   uint64 version = 3;
 }
@@ -40,34 +40,32 @@ enum StorageProvider {
 
 message DatasetRevision {
   LanceDatasetVersionId key = 1;
-  string root_uri = 2;
-  int64 creation_timestamp_ms = 3;
-  string creator = 4;
-  optional string pipeline_name = 5;
+  int64 creation_timestamp_ms = 2;
+  string creator = 3;
+  optional string pipeline_name = 4;
   // Both fields are absent when the revision is retained forever.
-  optional uint64 retention_seconds = 6;
-  optional int64 deletion_at_ms = 7;
-  uint64 estimated_monthly_cost_microusd = 8;
-  DatasetState state = 9;
-  int64 registered_at_ms = 10;
-  int64 update_timestamp_ms = 11;
-  optional int64 actually_deleted_at_ms = 12;
+  optional uint64 retention_seconds = 5;
+  optional int64 deletion_at_ms = 6;
+  uint64 estimated_monthly_cost_microusd = 7;
+  DatasetState state = 8;
+  int64 registered_at_ms = 9;
+  int64 update_timestamp_ms = 10;
+  optional int64 actually_deleted_at_ms = 11;
   // Absent when retained forever and no reconciliation task exists.
-  optional ReconciliationState reconciliation_state = 13;
-  uint64 storage_bytes = 14;
+  optional ReconciliationState reconciliation_state = 12;
+  uint64 storage_bytes = 13;
 }
 
 message RegisterRevisionRequest {
-  optional string dataset_id = 1;
-  string root_uri = 2;
-  string branch = 3;
-  uint64 version = 4;
-  int64 creation_timestamp_ms = 5;
-  string creator = 6;
-  optional string pipeline_name = 7;
+  string root_uri = 1;
+  string branch = 2;
+  uint64 version = 3;
+  int64 creation_timestamp_ms = 4;
+  string creator = 5;
+  optional string pipeline_name = 6;
   // Absence means retain forever.
-  optional uint64 retention_seconds = 8;
-  StorageProvider storage_provider = 9;
+  optional uint64 retention_seconds = 7;
+  StorageProvider storage_provider = 8;
 }
 
 message RegisterRevisionResponse {
@@ -88,14 +86,13 @@ enum SortDirection {
 }
 
 message ListRevisionsRequest {
-  optional string dataset_id = 1;
-  optional string creator = 2;
-  optional int64 creation_timestamp_start_ms = 3;
-  optional int64 creation_timestamp_end_ms = 4;
-  optional int64 deletion_at_start_ms = 5;
-  optional int64 deletion_at_end_ms = 6;
-  RevisionSortField sort = 7;
-  SortDirection direction = 8;
+  optional string creator = 1;
+  optional int64 creation_timestamp_start_ms = 2;
+  optional int64 creation_timestamp_end_ms = 3;
+  optional int64 deletion_at_start_ms = 4;
+  optional int64 deletion_at_end_ms = 5;
+  RevisionSortField sort = 6;
+  SortDirection direction = 7;
 }
 
 message ListRevisionsResponse {

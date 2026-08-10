@@ -1,6 +1,6 @@
 use dataset_manager_catalog::RegisterRevision;
 use dataset_manager_domain::{
-    BranchName, CostEstimate, DatasetId, MicroUsd, RetentionSeconds, TimestampMillis,
+    BranchName, CostEstimate, MicroUsd, RetentionSeconds, TimestampMillis,
 };
 use dataset_manager_persistence_sqlite::{SqliteCatalogConfig, SqliteMetadataRepository};
 use tempfile::TempDir;
@@ -29,7 +29,7 @@ impl TestDatabase {
 }
 
 pub fn registration(
-    dataset_id: &str,
+    root_uri: &str,
     branch: &str,
     version: u64,
     creation_timestamp: i64,
@@ -38,8 +38,7 @@ pub fn registration(
     monthly_cost: u64,
 ) -> RegisterRevision {
     RegisterRevision {
-        dataset_id: DatasetId::new(dataset_id).expect("dataset ID"),
-        root_uri: format!("file:///datasets/{dataset_id}"),
+        root_uri: root_uri.to_owned(),
         branch: BranchName::new(branch).expect("branch"),
         version,
         creation_timestamp: TimestampMillis(creation_timestamp),

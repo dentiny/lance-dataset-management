@@ -30,16 +30,15 @@ impl MetadataRepository for SqliteMetadataRepository {
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
             sqlx::query(
                 "INSERT INTO datasets (
-                    dataset_id, branch, version, root_uri, creation_timestamp_ms,
-                    creator, pipeline_name, retention_seconds, deletion_at_ms,
-                    storage_bytes, estimated_monthly_cost_microusd, state,
-                    registered_at_ms, update_timestamp_ms
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+                    root_uri, branch, version, creation_timestamp_ms, creator,
+                    pipeline_name, retention_seconds, deletion_at_ms, storage_bytes,
+                    estimated_monthly_cost_microusd, state, registered_at_ms,
+                    update_timestamp_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
             )
-            .bind(request.dataset_id.as_str())
+            .bind(&request.root_uri)
             .bind(request.branch.as_str())
             .bind(version)
-            .bind(&request.root_uri)
             .bind(request.creation_timestamp.0)
             .bind(&request.creator)
             .bind(&request.pipeline_name)
@@ -56,11 +55,11 @@ impl MetadataRepository for SqliteMetadataRepository {
             if let Some(scheduled_at) = deletion_at {
                 sqlx::query(
                     "INSERT INTO reconciliation_tasks (
-                        dataset_id, branch, version, state, scheduled_at_ms,
+                        root_uri, branch, version, state, scheduled_at_ms,
                         creation_timestamp_ms, update_timestamp_ms
                     ) VALUES (?, ?, ?, 'scheduled', ?, ?, ?)",
                 )
-                .bind(request.dataset_id.as_str())
+                .bind(&request.root_uri)
                 .bind(request.branch.as_str())
                 .bind(version)
                 .bind(scheduled_at.0)
@@ -74,15 +73,10 @@ impl MetadataRepository for SqliteMetadataRepository {
             transaction.commit().await.map_err(storage_error)?;
 
             Ok(DatasetRevision {
-                key: LanceDatasetVersionId::new(
-                    request.dataset_id,
-                    request.branch,
-                    request.version,
-                )
-                .map_err(|error| {
-                    catalog_error(CatalogErrorKind::InvalidInput, error.to_string())
-                })?,
-                root_uri: request.root_uri,
+                key: LanceDatasetVersionId::new(request.root_uri, request.branch, request.version)
+                    .map_err(|error| {
+                        catalog_error(CatalogErrorKind::InvalidInput, error.to_string())
+                    })?,
                 creation_timestamp: request.creation_timestamp,
                 creator: request.creator,
                 pipeline_name: request.pipeline_name,
@@ -104,10 +98,10 @@ impl MetadataRepository for SqliteMetadataRepository {
         Box::pin(async move {
             let query = format!(
                 "SELECT {DATASET_COLUMNS} FROM datasets
-                 WHERE dataset_id = ? AND branch = ? AND version = ?"
+                 WHERE root_uri = ? AND branch = ? AND version = ?"
             );
             let row = sqlx::query(&query)
-                .bind(key.dataset_id.as_str())
+                .bind(&key.root_uri)
                 .bind(key.branch.as_str())
                 .bind(sqlite_integer(key.version, "version")?)
                 .fetch_optional(&self.pool)
@@ -163,7 +157,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                          ELSE creation_timestamp_ms + ? * 1000
                      END,
                      update_timestamp_ms = ?
-                 WHERE dataset_id = ? AND branch = ? AND version = ?
+                 WHERE root_uri = ? AND branch = ? AND version = ?
                    AND state = 'active' AND update_timestamp_ms = ?
                  RETURNING {DATASET_COLUMNS}"
             );
@@ -172,7 +166,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                 .bind(retention_seconds)
                 .bind(retention_seconds)
                 .bind(request.now.0)
-                .bind(request.key.dataset_id.as_str())
+                .bind(&request.key.root_uri)
                 .bind(request.key.branch.as_str())
                 .bind(version)
                 .bind(request.expected_update_timestamp.0)
@@ -188,10 +182,10 @@ impl MetadataRepository for SqliteMetadataRepository {
             if let Some(scheduled_at) = revision.deletion_at {
                 sqlx::query(
                     "INSERT INTO reconciliation_tasks (
-                        dataset_id, branch, version, state, scheduled_at_ms,
+                        root_uri, branch, version, state, scheduled_at_ms,
                         creation_timestamp_ms, update_timestamp_ms
                     ) VALUES (?, ?, ?, 'scheduled', ?, ?, ?)
-                    ON CONFLICT (dataset_id, branch, version) DO UPDATE SET
+                    ON CONFLICT (root_uri, branch, version) DO UPDATE SET
                         state = 'scheduled',
                         lease_until_ms = NULL,
                         scheduled_at_ms = excluded.scheduled_at_ms,
@@ -199,7 +193,7 @@ impl MetadataRepository for SqliteMetadataRepository {
                         result_json = NULL,
                         update_timestamp_ms = excluded.update_timestamp_ms",
                 )
-                .bind(request.key.dataset_id.as_str())
+                .bind(&request.key.root_uri)
                 .bind(request.key.branch.as_str())
                 .bind(version)
                 .bind(scheduled_at.0)
@@ -211,9 +205,9 @@ impl MetadataRepository for SqliteMetadataRepository {
             } else {
                 sqlx::query(
                     "DELETE FROM reconciliation_tasks
-                     WHERE dataset_id = ? AND branch = ? AND version = ?",
+                     WHERE root_uri = ? AND branch = ? AND version = ?",
                 )
-                .bind(request.key.dataset_id.as_str())
+                .bind(&request.key.root_uri)
                 .bind(request.key.branch.as_str())
                 .bind(version)
                 .execute(&mut *transaction)
@@ -247,13 +241,13 @@ impl MetadataRepository for SqliteMetadataRepository {
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
             let claim = format!(
                 "WITH candidates AS (
-                    SELECT tasks.dataset_id, tasks.branch, tasks.version
+                    SELECT tasks.root_uri, tasks.branch, tasks.version
                     FROM reconciliation_tasks AS tasks
-                    JOIN datasets USING (dataset_id, branch, version)
+                    JOIN datasets USING (root_uri, branch, version)
                     WHERE tasks.state = 'scheduled'
                       AND tasks.scheduled_at_ms <= ?
                       AND datasets.state = 'active'
-                    ORDER BY tasks.scheduled_at_ms, tasks.dataset_id,
+                    ORDER BY tasks.scheduled_at_ms, tasks.root_uri,
                              tasks.branch, tasks.version
                     LIMIT ?
                 )
@@ -261,8 +255,8 @@ impl MetadataRepository for SqliteMetadataRepository {
                 SET state = 'leased',
                     lease_until_ms = ?,
                     update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
-                WHERE (dataset_id, branch, version) IN (
-                    SELECT dataset_id, branch, version FROM candidates
+                WHERE (root_uri, branch, version) IN (
+                    SELECT root_uri, branch, version FROM candidates
                 )
                 RETURNING {TASK_COLUMNS}"
             );
@@ -290,11 +284,11 @@ impl MetadataRepository for SqliteMetadataRepository {
                     "UPDATE datasets
                      SET state = 'expired',
                          update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
-                     WHERE dataset_id = ? AND branch = ? AND version = ?
+                     WHERE root_uri = ? AND branch = ? AND version = ?
                        AND state = 'active'",
                 )
                 .bind(request.now.0)
-                .bind(task.key.dataset_id.as_str())
+                .bind(&task.key.root_uri)
                 .bind(task.key.branch.as_str())
                 .bind(sqlite_integer(task.key.version, "version")?)
                 .execute(&mut *transaction)
@@ -346,12 +340,12 @@ impl MetadataRepository for SqliteMetadataRepository {
                      status_reason = NULL,
                      result_json = ?,
                      update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
-                 WHERE dataset_id = ? AND branch = ? AND version = ?
+                 WHERE root_uri = ? AND branch = ? AND version = ?
                    AND state = 'leased' AND lease_until_ms >= ?",
             )
             .bind(&request.result_json)
             .bind(request.actually_deleted_at.0)
-            .bind(request.key.dataset_id.as_str())
+            .bind(&request.key.root_uri)
             .bind(request.key.branch.as_str())
             .bind(version)
             .bind(request.actually_deleted_at.0)
@@ -367,12 +361,12 @@ impl MetadataRepository for SqliteMetadataRepository {
                  SET state = 'deleted',
                      actually_deleted_at_ms = ?,
                      update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
-                 WHERE dataset_id = ? AND branch = ? AND version = ?
+                 WHERE root_uri = ? AND branch = ? AND version = ?
                    AND state = 'expired'",
             )
             .bind(request.actually_deleted_at.0)
             .bind(request.actually_deleted_at.0)
-            .bind(request.key.dataset_id.as_str())
+            .bind(&request.key.root_uri)
             .bind(request.key.branch.as_str())
             .bind(version)
             .execute(&mut *transaction)
@@ -391,11 +385,6 @@ impl MetadataRepository for SqliteMetadataRepository {
 }
 
 fn push_filters(builder: &mut QueryBuilder<'_, Sqlite>, filter: RevisionFilter) {
-    if let Some(dataset_id) = filter.dataset_id {
-        builder
-            .push(" AND dataset_id = ")
-            .push_bind(dataset_id.as_str().to_owned());
-    }
     if let Some(creator) = filter.creator {
         builder.push(" AND creator = ").push_bind(creator);
     }
@@ -435,7 +424,7 @@ fn push_order(builder: &mut QueryBuilder<'_, Sqlite>, sort: SortField, direction
     }
     builder
         .push(direction)
-        .push(", dataset_id ASC, branch ASC, version DESC");
+        .push(", root_uri ASC, branch ASC, version DESC");
 }
 
 async fn retention_update_error(
@@ -444,9 +433,9 @@ async fn retention_update_error(
 ) -> CatalogResult<dataset_manager_catalog::CatalogError> {
     let row = sqlx::query(
         "SELECT state FROM datasets
-         WHERE dataset_id = ? AND branch = ? AND version = ?",
+         WHERE root_uri = ? AND branch = ? AND version = ?",
     )
-    .bind(key.dataset_id.as_str())
+    .bind(&key.root_uri)
     .bind(key.branch.as_str())
     .bind(sqlite_integer(key.version, "version")?)
     .fetch_optional(&mut **transaction)
@@ -478,13 +467,13 @@ async fn transition_task(
              lease_until_ms = NULL,
              status_reason = ?,
              update_timestamp_ms = MAX(update_timestamp_ms + 1, ?)
-         WHERE dataset_id = ? AND branch = ? AND version = ?
+         WHERE root_uri = ? AND branch = ? AND version = ?
            AND state = 'leased' AND lease_until_ms >= ?";
     let result = sqlx::query(query)
         .bind(state)
         .bind(reason)
         .bind(now.0)
-        .bind(key.dataset_id.as_str())
+        .bind(&key.root_uri)
         .bind(key.branch.as_str())
         .bind(sqlite_integer(key.version, "version")?)
         .bind(now.0)

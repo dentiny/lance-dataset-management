@@ -19,7 +19,6 @@ micro-USD.
 
 Registers one successfully committed pipeline revision. The request includes:
 
-- Optional `dataset_id`; omitted for the first revision at a new root
 - Root URI, branch, and Lance version
 - Creation timestamp, creator, and optional pipeline name
 - Optional retention in seconds; omission means retain forever
@@ -55,7 +54,7 @@ V1 returns at most 50 revisions. Unspecified sort and direction mean creation
 time descending:
 
 ```text
-creation_timestamp DESC, dataset_id ASC, branch ASC, version DESC
+creation_timestamp DESC, root_uri ASC, branch ASC, version DESC
 ```
 
 ## GetRevision

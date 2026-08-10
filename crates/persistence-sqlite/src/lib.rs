@@ -19,6 +19,30 @@ pub struct SqliteCatalogConfig {
     pub max_connections: u32,
 }
 
+impl SqliteCatalogConfig {
+    /// Validates settings before opening the pool.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the pool has no connections or the database URL
+    /// targets an in-memory database.
+    pub fn validate(&self) -> CatalogResult<()> {
+        if self.max_connections == 0 {
+            return Err(catalog_error(
+                CatalogErrorKind::InvalidInput,
+                "max_connections must be greater than zero",
+            ));
+        }
+        if self.database_url.contains(":memory:") {
+            return Err(catalog_error(
+                CatalogErrorKind::InvalidInput,
+                "the catalog requires an on-disk SQLite database",
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug)]
 pub struct SqliteMetadataRepository {
     pool: SqlitePool,
@@ -32,18 +56,7 @@ impl SqliteMetadataRepository {
     /// Returns an error for invalid configuration or when `SQLite` cannot be
     /// opened.
     pub async fn connect(config: SqliteCatalogConfig) -> CatalogResult<Self> {
-        if config.max_connections == 0 {
-            return Err(catalog_error(
-                CatalogErrorKind::InvalidInput,
-                "max_connections must be greater than zero",
-            ));
-        }
-        if config.database_url.contains(":memory:") {
-            return Err(catalog_error(
-                CatalogErrorKind::InvalidInput,
-                "the catalog requires an on-disk SQLite database",
-            ));
-        }
+        config.validate()?;
 
         let options = SqliteConnectOptions::from_str(&config.database_url)
             .map_err(|error| catalog_error(CatalogErrorKind::InvalidInput, error.to_string()))?

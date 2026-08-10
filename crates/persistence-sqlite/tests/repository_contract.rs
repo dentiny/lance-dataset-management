@@ -6,8 +6,8 @@ use dataset_manager_catalog::{
     UpdateRetention,
 };
 use dataset_manager_domain::{
-    BranchName, DatasetId, DatasetState, LanceDatasetVersionId, RetentionSeconds, SortDirection,
-    SortField, TimestampMillis,
+    BranchName, DatasetState, LanceDatasetVersionId, RetentionSeconds, SortDirection, SortField,
+    TimestampMillis,
 };
 use sqlx::Row;
 
@@ -18,7 +18,7 @@ async fn registers_finite_and_forever_revisions() {
     let finite = database
         .repository
         .register_revision(registration(
-            /* dataset_id = */ "dataset-a",
+            /* root_uri = */ "file:///datasets/dataset-a",
             /* branch = */ "feature",
             /* version = */ 1,
             /* creation_timestamp = */ 1_000,
@@ -34,7 +34,7 @@ async fn registers_finite_and_forever_revisions() {
     let forever = database
         .repository
         .register_revision(registration(
-            /* dataset_id = */ "dataset-a",
+            /* root_uri = */ "file:///datasets/dataset-a",
             /* branch = */ "main",
             /* version = */ 2,
             /* creation_timestamp = */ 2_000,
@@ -55,7 +55,7 @@ async fn registers_finite_and_forever_revisions() {
 
     let fetched = database
         .repository
-        .get_revision(key("dataset-a", "feature", 1))
+        .get_revision(key("file:///datasets/dataset-a", "feature", 1))
         .await
         .expect("get revision")
         .expect("revision exists");
@@ -63,25 +63,26 @@ async fn registers_finite_and_forever_revisions() {
     assert!(
         database
             .repository
-            .get_revision(key("dataset-a", "missing", 1))
+            .get_revision(key("file:///datasets/dataset-a", "missing", 1))
             .await
             .expect("get missing revision")
             .is_none()
     );
 
+    let duplicate_request = registration(
+        /* root_uri = */ "file:///datasets/dataset-a",
+        /* branch = */ "feature",
+        /* version = */ 1,
+        /* creation_timestamp = */ 1_000,
+        /* retention_seconds = */ Some(60),
+        /* creator = */ "alice",
+        /* monthly_cost = */ 100,
+    );
     let duplicate = database
         .repository
-        .register_revision(registration(
-            /* dataset_id = */ "dataset-a",
-            /* branch = */ "feature",
-            /* version = */ 1,
-            /* creation_timestamp = */ 1_000,
-            /* retention_seconds = */ Some(60),
-            /* creator = */ "alice",
-            /* monthly_cost = */ 100,
-        ))
+        .register_revision(duplicate_request)
         .await
-        .expect_err("duplicate registration must fail");
+        .expect_err("duplicate physical revision must fail");
     assert_eq!(duplicate.kind, CatalogErrorKind::Conflict);
 }
 
@@ -91,7 +92,7 @@ async fn retention_uses_timestamp_cas_and_manages_tasks() {
     let revision = database
         .repository
         .register_revision(registration(
-            /* dataset_id = */ "dataset-a",
+            /* root_uri = */ "file:///datasets/dataset-a",
             /* branch = */ "feature",
             /* version = */ 1,
             /* creation_timestamp = */ 1_000,
@@ -148,7 +149,7 @@ async fn concurrent_claims_are_exclusive_and_expire_the_dataset() {
     let revision = database
         .repository
         .register_revision(registration(
-            /* dataset_id = */ "dataset-a",
+            /* root_uri = */ "file:///datasets/dataset-a",
             /* branch = */ "feature",
             /* version = */ 1,
             /* creation_timestamp = */ 1_000,
@@ -218,7 +219,7 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
         database
             .repository
             .register_revision(registration(
-                /* dataset_id = */ "dataset-a",
+                /* root_uri = */ "file:///datasets/dataset-a",
                 /* branch = */ "main",
                 /* version = */ version,
                 /* creation_timestamp = */ i64::try_from(version).expect("version") * 1_000,
@@ -234,7 +235,6 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
         .repository
         .list_revisions(query(
             RevisionFilter {
-                dataset_id: None,
                 creator: None,
                 creation_timestamp_start: None,
                 creation_timestamp_end: None,
@@ -253,7 +253,6 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
         .repository
         .list_revisions(query(
             RevisionFilter {
-                dataset_id: None,
                 creator: Some("alice".to_owned()),
                 creation_timestamp_start: Some(TimestampMillis(10_000)),
                 creation_timestamp_end: Some(TimestampMillis(20_000)),
@@ -274,7 +273,6 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
         .repository
         .list_revisions(query(
             RevisionFilter {
-                dataset_id: None,
                 creator: None,
                 creation_timestamp_start: None,
                 creation_timestamp_end: None,
@@ -289,13 +287,9 @@ async fn lists_with_filters_sorts_and_fixed_limit() {
     assert!(finite.iter().all(|revision| revision.deletion_at.is_some()));
 }
 
-fn key(dataset_id: &str, branch: &str, version: u64) -> LanceDatasetVersionId {
-    LanceDatasetVersionId::new(
-        DatasetId::new(dataset_id).expect("dataset ID"),
-        BranchName::new(branch).expect("branch"),
-        version,
-    )
-    .expect("revision key")
+fn key(root_uri: &str, branch: &str, version: u64) -> LanceDatasetVersionId {
+    LanceDatasetVersionId::new(root_uri, BranchName::new(branch).expect("branch"), version)
+        .expect("revision key")
 }
 
 fn query(filter: RevisionFilter, sort: SortField, direction: SortDirection) -> RevisionQuery {

@@ -11,7 +11,6 @@ pub enum DatasetState {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DatasetRevision {
     pub key: LanceDatasetVersionId,
-    pub root_uri: String,
     pub creation_timestamp: TimestampMillis,
     pub creator: String,
     pub pipeline_name: Option<String>,
