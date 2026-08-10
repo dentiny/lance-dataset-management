@@ -55,6 +55,7 @@
       <label>
         Duration in seconds
         <input name="retention_seconds" value="{{ revision.retention_seconds }}" inputmode="numeric">
+        <small class="field-help">Measured from revision creation; the resulting deletion timestamp must be in the future.</small>
       </label>
       <button type="submit">Save retention</button>
     </form>

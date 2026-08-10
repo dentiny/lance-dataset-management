@@ -170,6 +170,12 @@ impl MetadataRepository for SqliteMetadataRepository {
                 })
                 .transpose()?
                 .flatten();
+            if pending_deletion_timestamp.is_some_and(|timestamp| timestamp <= request.now) {
+                return Err(catalog_error(
+                    CatalogErrorKind::InvalidInput,
+                    "retention period has already elapsed",
+                ));
+            }
             let update = format!(
                 "UPDATE datasets
                  SET retention_seconds = ?,
