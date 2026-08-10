@@ -4,24 +4,32 @@ use clap::Parser;
 use dataset_manager_catalog::MetadataRepository;
 use dataset_manager_lance_adapter::{LanceAdapterConfig, LanceDatasetAdapter};
 use dataset_manager_persistence_sqlite::{SqliteCatalogConfig, SqliteMetadataRepository};
-use dataset_reconciler::{ReconcilerConfig, ReconciliationEngine, SystemClock};
+use dataset_reconciler::{
+    MAX_WORKER_COUNT, MIN_POLL_INTERVAL, ReconcilerConfig, ReconciliationEngine, SystemClock,
+};
 use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
+const DEFAULT_DATABASE_URL: &str = "sqlite://dataset-manager.db";
+const DEFAULT_MAX_CONNECTIONS: u32 = 4;
+const DEFAULT_POLL_INTERVAL_MS: u64 = MIN_POLL_INTERVAL.as_secs() * 1_000;
+const DEFAULT_LEASE_DURATION_MS: u64 = 300_000;
+const DEFAULT_CLEANUP_TIMEOUT_MS: u64 = 30_000;
+
 #[derive(Debug, Parser)]
 struct Args {
-    #[arg(long, default_value = "sqlite://dataset-manager.db")]
+    #[arg(long, default_value = DEFAULT_DATABASE_URL)]
     database_url: String,
-    #[arg(long, default_value_t = 4)]
+    #[arg(long, default_value_t = DEFAULT_MAX_CONNECTIONS)]
     max_connections: u32,
-    #[arg(long, default_value_t = 300_000)]
+    #[arg(long, default_value_t = DEFAULT_POLL_INTERVAL_MS)]
     poll_interval_ms: u64,
-    #[arg(long, default_value_t = 300_000)]
+    #[arg(long, default_value_t = DEFAULT_LEASE_DURATION_MS)]
     lease_duration_ms: u64,
-    #[arg(long, default_value_t = 30_000)]
+    #[arg(long, default_value_t = DEFAULT_CLEANUP_TIMEOUT_MS)]
     cleanup_timeout_ms: u64,
-    #[arg(long, default_value_t = 256)]
+    #[arg(long, default_value_t = MAX_WORKER_COUNT)]
     max_concurrency: u16,
 }
 

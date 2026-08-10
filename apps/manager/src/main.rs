@@ -14,13 +14,17 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tonic::transport::Server;
 
+const DEFAULT_ADDRESS: &str = "127.0.0.1:50051";
+const DEFAULT_DATABASE_URL: &str = "sqlite://dataset-manager.db";
+const DEFAULT_MAX_CONNECTIONS: u32 = 8;
+
 #[derive(Debug, Parser)]
 struct Args {
-    #[arg(long, default_value = "127.0.0.1:50051")]
+    #[arg(long, default_value = DEFAULT_ADDRESS)]
     address: SocketAddr,
-    #[arg(long, default_value = "sqlite://dataset-manager.db")]
+    #[arg(long, default_value = DEFAULT_DATABASE_URL)]
     database_url: String,
-    #[arg(long, default_value_t = 8)]
+    #[arg(long, default_value_t = DEFAULT_MAX_CONNECTIONS)]
     max_connections: u32,
     #[arg(long)]
     crusoe_monthly_micro_usd_per_gib: Option<u64>,
