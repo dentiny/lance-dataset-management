@@ -9,12 +9,13 @@ eligible leaf branches.
 The global identity of a managed revision is:
 
 ```text
-(dataset_id, branch, version)
+(root_uri, branch, version)
 ```
 
-`dataset_id` is a catalog-assigned UUIDv7. `branch` is case-sensitive and uses
-the explicit value `main` for Lance's default branch. Version numbers come from
-Lance; the catalog never allocates them.
+`root_uri` identifies the registered Lance location. A moved or copied dataset
+is registered as a new catalog object at its new root. `branch` is
+case-sensitive and uses the explicit value `main` for Lance's default branch.
+Version numbers come from Lance; the catalog never allocates them.
 
 ## Components
 
@@ -75,6 +76,9 @@ The canonical SQLite DDL is
 Other database adapters may use different physical SQL and indexes while
 preserving the domain operations.
 
+The catalog primary key is `(root_uri, branch, version)`, which rejects duplicate
+registration of the same physical Lance revision.
+
 ## Registration
 
 V1 uses post-commit registration:
@@ -83,8 +87,8 @@ V1 uses post-commit registration:
 2. It submits the root URI, branch, version, retention, and storage provider.
 3. The manager validates the Lance reference and obtains its storage size.
 4. The provider-specific estimator calculates monthly cost.
-5. The catalog assigns a dataset ID for a new root and atomically inserts the
-   dataset and scheduled reconciliation task.
+5. The catalog atomically inserts the dataset and scheduled reconciliation
+   task.
 
 Only pipeline-published versions are cataloged. Lance remains authoritative for
 all physical manifests, maintenance versions, branches, and tags.
@@ -115,7 +119,7 @@ Finite retention is stored as whole seconds, and timestamps are UTC Unix
 milliseconds:
 
 ```text
-deletion_at_ms = creation_timestamp_ms + retention_seconds * 1000
+pending_deletion_timestamp = creation_timestamp_ms + retention_seconds * 1000
 ```
 
 When both values are absent, the revision is retained forever and no
@@ -172,7 +176,7 @@ is out of scope.
 
 ## Deployment boundary
 
-SQLite mode uses foreign keys, WAL journal mode, and a busy timeout. It is
-limited to a topology that safely shares one database file. The repository
+SQLite mode uses foreign keys and WAL journal mode. It is limited to a topology
+that safely shares one database file. The repository
 contract allows a future PostgreSQL or Spanner adapter to use backend-specific
 transactions and locking.

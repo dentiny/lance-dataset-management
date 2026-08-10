@@ -5,8 +5,9 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestone 0 establishes the architecture and contracts. Runtime catalog,
-service, UI, and reconciliation behavior are implemented in later milestones.
+Milestones 0 and 1 establish the contracts and the tested on-disk `SQLite`
+metadata repository. Service, UI, and reconciliation binaries are implemented
+in later milestones.
 
 ## Workspace
 
@@ -27,9 +28,9 @@ docs/                    Architecture, API, and milestone contracts
 migrations/sqlite/       Canonical SQLite schema
 ```
 
-The central managed identity is `(dataset_id, branch, version)`. V1 stores one
-row per pipeline-published revision and one durable reconciliation task per
-revision.
+The central managed identity is `(root_uri, branch, version)`. V1 stores one
+row per pipeline-published revision and at most one durable reconciliation task
+per revision; forever-retained revisions have no task.
 
 ## Design documents
 

@@ -19,7 +19,6 @@ micro-USD.
 
 Registers one successfully committed pipeline revision. The request includes:
 
-- Optional `dataset_id`; omitted for the first revision at a new root
 - Root URI, branch, and Lance version
 - Creation timestamp, creator, and optional pipeline name
 - Optional retention in seconds; omission means retain forever
@@ -47,15 +46,15 @@ Supports:
 
 - Dataset ID and creator filters
 - Creation timestamp range
-- Deletion timestamp range; forever-retained revisions do not match this filter
-- Creation, deletion, or estimated-cost sorting
+- Pending-deletion timestamp range; forever-retained revisions do not match this filter
+- Creation, pending-deletion, or estimated-cost sorting
 - Ascending or descending direction
 
 V1 returns at most 50 revisions. Unspecified sort and direction mean creation
 time descending:
 
 ```text
-creation_timestamp DESC, dataset_id ASC, branch ASC, version DESC
+creation_timestamp DESC, root_uri ASC, branch ASC, version DESC
 ```
 
 ## GetRevision
@@ -71,10 +70,9 @@ Accepts:
 - Structured revision key
 - Optional new retention in seconds; omission means retain forever
 - Expected `update_timestamp_ms` from the revision being edited
-- Identity of the actor performing the update
 
-A successful call recomputes or clears deletion time, atomically creates or
-removes the reconciliation task, and assigns a strictly newer
+A successful call recomputes or clears the pending-deletion timestamp,
+atomically creates or removes the reconciliation task, and assigns a strictly newer
 `update_timestamp_ms`.
 A timestamp mismatch returns `ABORTED`. Expired or deleted revisions cannot be
 revived in V1.
