@@ -19,25 +19,19 @@ pub(crate) fn engine(
     cleaner: Arc<ScriptedCleaner>,
     max_concurrency: u16,
 ) -> ReconciliationEngine {
-    engine_with_clock(
-        database,
-        cleaner,
-        Arc::new(TestClock::new(2_000)),
-        max_concurrency,
-    )
+    engine_with_config(database, cleaner, config(max_concurrency))
 }
 
-fn engine_with_clock(
+pub(crate) fn engine_with_config(
     database: &TestDatabase,
     cleaner: Arc<ScriptedCleaner>,
-    clock: Arc<TestClock>,
-    max_concurrency: u16,
+    config: ReconcilerConfig,
 ) -> ReconciliationEngine {
     ReconciliationEngine::new(
         Arc::clone(&database.repository) as Arc<dyn MetadataRepository>,
         cleaner,
-        clock,
-        config(max_concurrency),
+        Arc::new(TestClock::new(2_000)),
+        config,
     )
     .expect("reconciliation engine")
 }
@@ -45,8 +39,8 @@ fn engine_with_clock(
 pub(crate) fn config(max_concurrency: u16) -> ReconcilerConfig {
     ReconcilerConfig {
         poll_interval: Duration::from_secs(300),
-        lease_duration: Duration::from_millis(100),
-        expected_cleanup_duration: Duration::from_millis(10),
+        lease_duration: Duration::from_secs(1),
+        cleanup_timeout: Duration::from_millis(100),
         max_concurrency,
     }
 }

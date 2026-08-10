@@ -132,7 +132,13 @@ Each claimed task carries `(root_uri, branch, version)`. The execution path is:
 1. Open the registered Lance root.
 2. Call Lance's normal `delete_branch` operation with the task branch. Force
    deletion is never used.
-3. Record success or the Lance error in the catalog.
+3. Apply `cleanup_timeout` to the deletion future. The default is 30 seconds.
+4. Record success, a Lance error, or a timeout in the catalog.
+
+When `cleanup_timeout` expires, Tokio drops the deletion future and the task is
+recorded as failed. This bounds how long a worker remains occupied, but cannot
+guarantee cancellation of an external object-store operation that already
+completed remotely.
 
 The task version determines which catalog revision schedules cleanup, but this
 PR does not compare it with the current Lance branch head. Application-level
@@ -149,7 +155,7 @@ Database writes are divided as follows:
 
 ## Lease limitation
 
-V1 uses a long lease configured to at least ten times the expected cleanup
-duration and runs one reconciler replica. The current schema intentionally has
+V1 uses a long lease configured to at least ten times the cleanup timeout and
+runs one reconciler replica. The current schema intentionally has
 no lease owner, fencing token, or renewal operation. Multi-replica
 reconciliation is unsupported.

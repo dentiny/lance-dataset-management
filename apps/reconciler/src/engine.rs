@@ -1,4 +1,5 @@
 use crate::TaskCleaner;
+use crate::config::{ReconcilerConfig, duration_millis};
 use dataset_manager_catalog::{
     CatalogError, CatalogErrorKind, CatalogResult, ClaimTasks, CompleteTask, FailTask,
     MetadataRepository,
@@ -9,9 +10,6 @@ use futures::stream::FuturesUnordered;
 use std::future::Future;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-
-pub const MAX_WORKER_COUNT: u16 = 256;
-pub const MIN_POLL_INTERVAL: Duration = Duration::from_secs(300);
 
 /// Supplies timestamps at every lease and terminal-recording boundary.
 pub trait Clock: Send + Sync {
@@ -35,49 +33,6 @@ impl Clock for SystemClock {
         i64::try_from(elapsed.as_millis())
             .map(TimestampMillis)
             .map_err(|_| invalid_input("system timestamp exceeds i64"))
-    }
-}
-
-/// Polling, lease, and concurrency settings.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ReconcilerConfig {
-    pub poll_interval: Duration,
-    pub lease_duration: Duration,
-    pub expected_cleanup_duration: Duration,
-    pub max_concurrency: u16,
-}
-
-impl ReconcilerConfig {
-    /// Validates settings before the worker starts.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error for fewer than 300 seconds between polls, invalid
-    /// worker counts, unrepresentable durations, or a lease shorter than ten
-    /// times the expected cleanup duration.
-    pub fn validate(&self) -> CatalogResult<()> {
-        if self.poll_interval < MIN_POLL_INTERVAL {
-            return Err(invalid_input("poll interval must be at least 300 seconds"));
-        }
-        if self.expected_cleanup_duration.is_zero() {
-            return Err(invalid_input(
-                "expected cleanup duration must be greater than zero",
-            ));
-        }
-        if !(1..=MAX_WORKER_COUNT).contains(&self.max_concurrency) {
-            return Err(invalid_input("max concurrency must be between 1 and 256"));
-        }
-        duration_millis(self.lease_duration)?;
-        let minimum_lease = self
-            .expected_cleanup_duration
-            .checked_mul(10)
-            .ok_or_else(|| invalid_input("expected cleanup duration is too large"))?;
-        if self.lease_duration < minimum_lease {
-            return Err(invalid_input(
-                "lease duration must be at least ten times expected cleanup duration",
-            ));
-        }
-        Ok(())
     }
 }
 
@@ -239,8 +194,10 @@ impl ReconciliationEngine {
 
     async fn process_task(&self, task: ReconciliationTask) -> CatalogResult<TaskOutcome> {
         let key = task.key;
-        match self.cleaner.clean(key.clone()).await {
-            Ok(result) => {
+        match tokio::time::timeout(self.config.cleanup_timeout, self.cleaner.clean(key.clone()))
+            .await
+        {
+            Ok(Ok(result)) => {
                 let completed_at = self.clock.now()?;
                 let completion = self
                     .repository
@@ -261,9 +218,16 @@ impl ReconciliationEngine {
                     }
                 }
             }
-            Err(error) => {
+            Ok(Err(error)) => {
                 self.record_failure(key, format!("cleanup failed: {error}"))
                     .await
+            }
+            Err(_) => {
+                self.record_failure(
+                    key,
+                    format!("cleanup timed out after {:?}", self.config.cleanup_timeout),
+                )
+                .await
             }
         }
     }
@@ -296,11 +260,6 @@ fn add_duration(timestamp: TimestampMillis, duration: Duration) -> CatalogResult
         .checked_add(duration_millis(duration)?)
         .map(TimestampMillis)
         .ok_or_else(|| invalid_input("lease deadline exceeds i64"))
-}
-
-fn duration_millis(duration: Duration) -> CatalogResult<i64> {
-    i64::try_from(duration.as_millis())
-        .map_err(|_| invalid_input("duration exceeds i64 milliseconds"))
 }
 
 fn invalid_input(message: &str) -> CatalogError {

@@ -38,8 +38,8 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 "DATASET_RECONCILER_LEASE_DURATION_MS",
                 300_000,
             )?),
-            expected_cleanup_duration: Duration::from_millis(parse_environment(
-                "DATASET_RECONCILER_EXPECTED_CLEANUP_DURATION_MS",
+            cleanup_timeout: Duration::from_millis(parse_environment(
+                "DATASET_RECONCILER_CLEANUP_TIMEOUT_MS",
                 30_000,
             )?),
             max_concurrency: parse_environment("DATASET_RECONCILER_MAX_CONCURRENCY", 256)?,

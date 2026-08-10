@@ -4,7 +4,9 @@ use dataset_reconciler::BatchReport;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
-use test_utils::{ScriptedCleaner, TestDatabase, catalog_error, engine};
+use test_utils::{
+    ScriptedCleaner, TestDatabase, catalog_error, config, engine, engine_with_config,
+};
 
 #[tokio::test]
 async fn processes_batches_with_bounded_concurrency() {
@@ -46,5 +48,26 @@ async fn records_cleaner_failures_as_terminal() {
         reason
             .expect("failure reason")
             .contains("scripted cleanup failure")
+    );
+}
+
+#[tokio::test]
+async fn records_cleanup_timeouts_as_failures() {
+    let database = TestDatabase::new().await;
+    database.register(1).await;
+    let cleaner = Arc::new(ScriptedCleaner::successes(1, Duration::from_millis(20)));
+    let mut timeout_config = config(1);
+    timeout_config.cleanup_timeout = Duration::from_millis(1);
+    timeout_config.lease_duration = Duration::from_millis(10);
+    let engine = engine_with_config(&database, cleaner, timeout_config);
+
+    let report = engine.run_once().await.expect("timeout batch");
+    assert_eq!(report.failed, 1);
+    let (state, reason) = database.task_status(1).await;
+    assert_eq!(state, "failed");
+    assert!(
+        reason
+            .expect("timeout reason")
+            .contains("cleanup timed out")
     );
 }

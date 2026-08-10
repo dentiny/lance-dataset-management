@@ -149,7 +149,7 @@ V1 records cleanup errors as failed tasks with a status reason. It does not
 automatically retry failures; a retry and backoff policy is deferred.
 
 V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
-the expected cleanup duration. It does not use lease owners, fencing tokens, or
+the cleanup timeout. It does not use lease owners, fencing tokens, or
 renewal. Work whose process stops before recording a terminal outcome remains
 leased until that deadline, after which another poll can reclaim it. The
 initial deployment therefore runs one reconciler replica.
