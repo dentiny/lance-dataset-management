@@ -5,9 +5,9 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestones 0 through 2 and 4 provide the contracts, tested on-disk `SQLite`
-repository, tonic gRPC catalog service, lease-safe reconciliation, and normal
-Lance branch deletion. The management UI remains later work.
+Milestones 0 through 4 provide the contracts, tested on-disk `SQLite`
+repository, tonic gRPC catalog service, server-rendered management UI,
+lease-safe reconciliation, and normal Lance branch deletion.
 
 ## Workspace
 
@@ -55,10 +55,42 @@ cargo run -p dataset-manager -- \
   --database-url sqlite://dataset-manager.db
 ```
 
-The service listens on `127.0.0.1:50051` by default. Use `--address` to change
-it. Crusoe and Oracle registration are enabled with
+The gRPC service listens on `127.0.0.1:50051`, and the management UI is
+available at `http://127.0.0.1:8080/revisions`. Use `--address` and
+`--http-address` to change the listeners. The UI renders the newest 50 matching
+revisions, supports filtering and sorting, and allows retention updates while a
+revision is active. Crusoe and Oracle registration are enabled with
 `--crusoe-monthly-micro-usd-per-gib` and
 `--oracle-monthly-micro-usd-per-gib`, respectively.
+
+### Preview the management UI
+
+Run the demo script to create a temporary catalog with three revisions, start
+the manager, and open the UI:
+
+```sh
+bash scripts/preview-ui.sh
+```
+
+The temporary database is removed when the script exits. To start the manager
+manually against a persistent catalog database instead:
+
+```sh
+cargo run -p dataset-manager -- \
+  --database-url sqlite://dataset-manager.db \
+  --http-address 127.0.0.1:8080
+```
+
+Then open the UI:
+
+```sh
+open http://127.0.0.1:8080/revisions
+```
+
+The empty state is shown when the catalog has no revisions. To exercise the
+list, filters, detail page, and retention form, use a database populated through
+the gRPC `RegisterRevision` API; registration is intentionally not exposed in
+the management UI.
 
 Run the reconciler against the same database:
 

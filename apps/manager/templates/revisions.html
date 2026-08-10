@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Revisions · Lance Dataset Manager{% endblock %}
+
+{% block content %}
+<details class="panel filter-disclosure">
+  <summary>Filters and sorting</summary>
+  <form class="filters" method="get" action="/revisions">
+    <label>
+      Creator
+      <input name="creator" value="{{ filters.creator }}" placeholder="pipeline@example.com">
+    </label>
+    <label>
+      Created from (UTC)
+      <input type="datetime-local" step="1" name="creation_start" value="{{ filters.creation_start }}">
+    </label>
+    <label>
+      Created through (UTC)
+      <input type="datetime-local" step="1" name="creation_end" value="{{ filters.creation_end }}">
+    </label>
+    <label>
+      Deletion timestamp from (UTC)
+      <input type="datetime-local" step="1" name="deletion_start" value="{{ filters.deletion_start }}">
+    </label>
+    <label>
+      Deletion timestamp through (UTC)
+      <input type="datetime-local" step="1" name="deletion_end" value="{{ filters.deletion_end }}">
+    </label>
+    <label>
+      Sort
+      <select name="sort">
+        <option value="creation" {% if filters.sort == "creation" %}selected{% endif %}>Creation time</option>
+        <option value="deletion" {% if filters.sort == "deletion" %}selected{% endif %}>Deletion timestamp</option>
+        <option value="cost" {% if filters.sort == "cost" %}selected{% endif %}>Monthly cost</option>
+      </select>
+    </label>
+    <label>
+      Direction
+      <select name="direction">
+        <option value="desc" {% if filters.direction == "desc" %}selected{% endif %}>Descending</option>
+        <option value="asc" {% if filters.direction == "asc" %}selected{% endif %}>Ascending</option>
+      </select>
+    </label>
+    <div class="filter-actions">
+      <button type="submit">Apply filters</button>
+      <a class="secondary" href="/revisions">Reset</a>
+    </div>
+  </form>
+</details>
+
+<section class="page-heading">
+  <div>
+    <p class="eyebrow">Catalog</p>
+    <h1>Dataset revisions</h1>
+    <p class="lede">The newest 50 matching managed Lance revisions.</p>
+  </div>
+</section>
+
+<section class="panel table-panel">
+  {% if rows.is_empty() %}
+  <div class="empty">
+    <h2>No revisions found</h2>
+    <p>Adjust the filters or register a revision through the catalog API.</p>
+  </div>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Revision</th>
+          <th>Creator</th>
+          <th>Created</th>
+          <th>Deletion timestamp</th>
+          <th>Storage</th>
+          <th>Monthly cost</th>
+          <th>State</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td>
+            <a class="revision-link" href="{{ row.detail_href }}">
+              <span>{{ row.root_uri }}</span>
+              <small>{{ row.branch }} · v{{ row.version }}</small>
+            </a>
+          </td>
+          <td>{{ row.creator }}</td>
+          <td>{{ row.creation_timestamp }}</td>
+          <td>{{ row.pending_deletion_timestamp }}</td>
+          <td>{{ row.storage }}</td>
+          <td>{{ row.monthly_cost }}</td>
+          <td><span class="state">{{ row.state }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

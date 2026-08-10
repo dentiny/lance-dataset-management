@@ -39,8 +39,9 @@ tests, and RPC handlers contain no SQL.
 
 ## M3 — Management UI
 
-Implement server-rendered pages for the newest 50 revisions, filters, sorting,
-human-readable overall storage size, revision details, and retention updates.
+The manager serves Askama-rendered pages for the newest 50 revisions, filters,
+sorting, human-readable overall storage size, revision details, and retention
+updates on a separate Axum HTTP listener.
 
 Success means every agreed workflow works without JavaScript and retention
 editing is unavailable after a revision leaves the active state.
