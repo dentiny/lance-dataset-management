@@ -7,8 +7,7 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 Milestones 0 through 2, 4, and 5 provide the contracts, tested on-disk `SQLite`
 repository, tonic gRPC catalog service, lease-safe reconciliation, and
-safety-checked Lance leaf-branch deletion. The management UI remains later
-work.
+normal Lance branch deletion. The management UI remains later work.
 
 ## Workspace
 
@@ -23,7 +22,7 @@ crates/
   grpc-api/              Generated protobuf messages and service stubs
   client-sdk/            Supported Rust gRPC client
   persistence-sqlite/    SQLite metadata adapter
-  lance-adapter/         Lance inspection and leaf-branch deletion
+  lance-adapter/         Lance inspection and branch deletion
 proto/                   Versioned client/server protocol
 docs/                    Architecture, API, and milestone contracts
 migrations/sqlite/       Canonical SQLite schema
@@ -68,9 +67,9 @@ DATASET_MANAGER_DATABASE_URL=sqlite://dataset-manager.db \
 cargo run -p dataset-reconciler
 ```
 
-The worker performs safety-checked normal Lance branch deletion. Poll interval,
-lease duration, expected cleanup duration, connection count, and concurrency
-are configurable through the `DATASET_RECONCILER_*` environment variables used
-in `apps/reconciler`. Concurrency defaults to 256 workers and is capped at 256;
-the worker claims only enough tasks to fill currently available capacity. The
+The worker performs normal Lance branch deletion. Poll interval, lease duration,
+expected cleanup duration, connection count, and concurrency are configurable
+through the `DATASET_RECONCILER_*` environment variables used in
+`apps/reconciler`. Concurrency defaults to 256 workers and is capped at 256; the
+worker claims only enough tasks to fill currently available capacity. The
 polling interval defaults to and is bounded below by 300 seconds.

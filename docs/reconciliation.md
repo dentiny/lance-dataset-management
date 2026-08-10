@@ -14,14 +14,12 @@ manager API                         reconciler
 
 reconciler execution
     |
-    +-- LanceInspector: read branch topology
     `-- RevisionCleaner: normal Lance branch deletion
 ```
 
 Both applications depend on the same `MetadataRepository` trait and point at
 the same catalog database. They cannot share a literal `Arc` across process
-boundaries. Within the reconciler, the controller and safety-checked cleaner
-receive clones of the same `Arc<dyn MetadataRepository>`.
+boundaries.
 
 SQL is owned by the persistence adapter. Lance inspection and deletion are
 owned by the Lance adapter. The physical deletion worker does not issue SQL;
@@ -80,16 +78,15 @@ tasks by `lease_until_ms`.
 ## Task lifecycle
 
 ```text
-scheduled --claim--> leased --deleted/absent--> succeeded
+scheduled --claim--> leased --deleted--------> succeeded
                          |
-                         `--blocked/error-----> failed
+                         `--Lance error-------> failed
 
 leased --lease expires--> leased by a later claim
 ```
 
-`failed` and `succeeded` are terminal in V1. A failed task retains a status
-reason that distinguishes a safety block from an operational error. Automatic
-retry and backoff are deferred.
+`failed` and `succeeded` are terminal in V1. A failed task retains the Lance or
+catalog error as its status reason. Automatic retry and backoff are deferred.
 
 Claiming a scheduled task also changes its dataset row from `active` to
 `expired` in the same database transaction. Completion changes the task to
@@ -126,33 +123,20 @@ The repository, not the controller, defines claim atomicity. A claim selects:
 The selected rows are updated to `leased` before they are returned. Competing
 database connections therefore cannot claim the same available task.
 
-Shutdown stops new claims, drains the already claimed batch, and then exits.
+Shutdown stops new claims, drains in-flight work, and then exits.
 
 ## Execution and deletion
 
 Each claimed task carries `(root_uri, branch, version)`. The execution path is:
 
-1. Reject `main`.
-2. Inspect the current Lance branch topology.
-3. Require the task version to equal the branch head.
-4. Require no child branch to name the target as its parent.
-5. Require no Lance tag to reference any version on the target branch.
-6. Query the catalog and require every managed revision on the branch to be
-   expired.
-7. Pass the inspected snapshot to the Lance cleaner.
-8. Reinspect and require the snapshot to be unchanged.
-9. Call normal Lance branch deletion. Force deletion is never used.
-10. Record the terminal result in the catalog.
+1. Open the registered Lance root.
+2. Call Lance's normal `delete_branch` operation with the task branch. Force
+   deletion is never used.
+3. Record success or the Lance error in the catalog.
 
-Deletion removes the entire eligible leaf branch. It does not remove one
-manifest version while preserving the branch.
-
-An already absent branch is treated as a successful idempotent cleanup. This
-allows recovery when physical deletion succeeded but recording completion
-failed.
-
-External-root shallow clones are rejected in V1. Ordinary Lance branches whose
-base paths remain beneath the registered root are supported.
+The task version determines which catalog revision schedules cleanup, but this
+PR does not compare it with the current Lance branch head. Application-level
+head, child, tag, active-revision, and topology checks are deferred.
 
 ## Database updates and races
 
@@ -163,21 +147,9 @@ Database writes are divided as follows:
 - The reconciliation engine records failure or successful completion.
 - The Lance inspector and cleaner never update catalog metadata.
 
-Registration uses a database-level guard that rejects a new active revision on
-a branch while cleanup for that branch is leased. This closes the race between
-the final active-revision check and physical branch deletion.
-
-Topology is checked twice: once by the safety policy and once immediately
-before deletion by the Lance adapter. Lance does not currently expose a branch
-topology compare-and-swap operation, so this is validation rather than a
-storage-level topology lock.
-
 ## Lease limitation
 
 V1 uses a long lease configured to at least ten times the expected cleanup
-duration and runs one reconciler replica. The current schema has no lease owner,
-fencing token, or renewal operation.
-
-Before enabling multiple reconciler replicas, claims must return a unique
-fencing token. Renewal and every terminal update must compare that token so an
-expired worker cannot update a task after a later worker has reclaimed it.
+duration and runs one reconciler replica. The current schema intentionally has
+no lease owner, fencing token, or renewal operation. Multi-replica
+reconciliation is unsupported.

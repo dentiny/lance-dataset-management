@@ -7,7 +7,7 @@
 - [x] M2: implement the tonic gRPC catalog service and read-only Lance inspection
 - [ ] M3: implement the server-rendered management UI
 - [x] M4: implement lease-safe reconciliation with a fake cleaner
-- [ ] M5: implement conservative Lance leaf-branch deletion
+- [ ] M5: implement normal Lance branch deletion
 
 ## Deferred V1 core hardening
 
@@ -48,6 +48,7 @@ enabled as part of M1. It is not part of the M0–M5 delivery plan.
 - [ ] Define retention and pruning for terminal reconciliation tasks without losing blocked/failure status
 - [ ] Add PostgreSQL or Spanner persistence adapters
 - [ ] Add safe registration and cleanup pins for external-root shallow clones
+- [ ] Add application-level branch-head, child, tag, active-revision, and topology deletion guards
 - [ ] Add authentication and authorization
 - [ ] Add retention-change actor auditing
 - [ ] Add retention and cost history if historical reporting becomes necessary

@@ -1,6 +1,6 @@
 use dataset_manager_catalog::{
-    BoxFuture, BranchSnapshot, CatalogError, CatalogErrorKind, CatalogResult, CleanupResult,
-    InspectedRevision, LanceInspector, MetadataRepository, RegisterRevision, RevisionCleaner,
+    BoxFuture, CatalogError, CatalogErrorKind, CatalogResult, CleanupResult, MetadataRepository,
+    RegisterRevision,
 };
 use dataset_manager_domain::{
     BranchName, CostEstimate, LanceDatasetVersionId, MicroUsd, RetentionSeconds, TimestampMillis,
@@ -114,51 +114,6 @@ impl TaskCleaner for ScriptedCleaner {
                 .expect("script mutex")
                 .pop_front()
                 .expect("scripted outcome")
-        })
-    }
-}
-
-pub(crate) struct StaticLance {
-    pub(crate) snapshot: BranchSnapshot,
-    pub(crate) delete_calls: AtomicUsize,
-}
-
-impl LanceInspector for StaticLance {
-    fn inspect_revision(
-        &self,
-        _root_uri: &str,
-        _branch: &BranchName,
-        _version: u64,
-    ) -> BoxFuture<'_, CatalogResult<InspectedRevision>> {
-        Box::pin(async {
-            Ok(InspectedRevision {
-                storage_bytes: 0,
-                exists: true,
-            })
-        })
-    }
-
-    fn inspect_branch(
-        &self,
-        _root_uri: &str,
-        _branch: &BranchName,
-    ) -> BoxFuture<'_, CatalogResult<BranchSnapshot>> {
-        Box::pin(async { Ok(self.snapshot.clone()) })
-    }
-}
-
-impl RevisionCleaner for StaticLance {
-    fn delete_branch_version(
-        &self,
-        _root_uri: &str,
-        _expected: BranchSnapshot,
-    ) -> BoxFuture<'_, CatalogResult<CleanupResult>> {
-        Box::pin(async {
-            self.delete_calls.fetch_add(1, Ordering::SeqCst);
-            Ok(CleanupResult {
-                branch_was_absent: false,
-                result_json: r#"{"deleted":true}"#.to_owned(),
-            })
         })
     }
 }

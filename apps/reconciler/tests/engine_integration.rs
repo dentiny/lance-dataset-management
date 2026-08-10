@@ -1,17 +1,10 @@
 mod test_utils;
 
-use dataset_manager_catalog::{
-    BranchSnapshot, CatalogError, CatalogErrorKind, LanceInspector, MetadataRepository,
-    RevisionCleaner,
-};
-use dataset_manager_domain::BranchName;
-use dataset_reconciler::{BatchReport, ReconciliationEngine, SafetyCheckedCleaner};
+use dataset_reconciler::BatchReport;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use test_utils::{
-    ScriptedCleaner, StaticLance, TestClock, TestDatabase, catalog_error, config, engine,
-};
+use test_utils::{ScriptedCleaner, TestDatabase, catalog_error, engine};
 
 #[tokio::test]
 async fn processes_batches_with_bounded_concurrency() {
@@ -54,62 +47,4 @@ async fn records_cleaner_failures_as_terminal() {
             .expect("failure reason")
             .contains("scripted cleanup failure")
     );
-}
-
-#[tokio::test]
-async fn records_safety_blocks_as_failures() {
-    let database = TestDatabase::new().await;
-    database.register(1).await;
-    let cleaner = Arc::new(ScriptedCleaner::new(
-        [Err(CatalogError {
-            kind: CatalogErrorKind::FailedPrecondition,
-            message: "branch has a child".to_owned(),
-        })],
-        Duration::ZERO,
-    ));
-    let engine = engine(&database, cleaner, 1);
-
-    let report = engine.run_once().await.expect("blocked cleanup batch");
-    assert_eq!(report.failed, 1);
-    let (state, reason) = database.task_status(1).await;
-    assert_eq!(state, "failed");
-    assert!(
-        reason
-            .expect("blocked reason")
-            .contains("branch has a child")
-    );
-}
-
-#[tokio::test]
-async fn active_managed_revision_blocks_branch_deletion() {
-    let database = TestDatabase::new().await;
-    database.register_on_branch("shared", 1).await;
-    database.register_on_branch("shared", 2).await;
-    let lance = Arc::new(StaticLance {
-        snapshot: BranchSnapshot {
-            branch: BranchName::new("shared").expect("branch"),
-            head_version: 1,
-            child_branches: Vec::new(),
-            tagged_versions: Vec::new(),
-        },
-        delete_calls: AtomicUsize::new(0),
-    });
-    let repository = Arc::clone(&database.repository) as Arc<dyn MetadataRepository>;
-    let cleaner = SafetyCheckedCleaner::new(
-        Arc::clone(&repository),
-        Arc::clone(&lance) as Arc<dyn LanceInspector>,
-        Arc::clone(&lance) as Arc<dyn RevisionCleaner>,
-    );
-    let engine = ReconciliationEngine::new(
-        repository,
-        Arc::new(cleaner),
-        Arc::new(TestClock::new(2_000)),
-        config(1),
-    )
-    .expect("engine");
-
-    let report = engine.run_once().await.expect("blocked batch");
-    assert_eq!(report.failed, 1);
-    assert_eq!(lance.delete_calls.load(Ordering::SeqCst), 0);
-    assert_eq!(database.task_status(1).await.0, "failed");
 }

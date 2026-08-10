@@ -1,9 +1,9 @@
-//! Lease-safe reconciliation and safety-checked Lance cleanup.
+//! Lease-safe reconciliation and Lance branch cleanup.
 
 mod cleaner;
 mod engine;
 
-pub use cleaner::{SafetyCheckedCleaner, TaskCleaner};
+pub use cleaner::TaskCleaner;
 pub use engine::{
     BatchReport, Clock, MAX_WORKER_COUNT, MIN_POLL_INTERVAL, ReconcilerConfig,
     ReconciliationEngine, SystemClock,

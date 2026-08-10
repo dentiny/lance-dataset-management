@@ -4,7 +4,7 @@
 
 The V1 control plane catalogs pipeline-published Lance revisions, serves a
 server-rendered management UI, and reconciles expired revisions by deleting
-eligible leaf branches.
+their Lance branches.
 
 The global identity of a managed revision is:
 
@@ -145,9 +145,8 @@ scheduled -> leased -> succeeded
                  `---> failed
 ```
 
-V1 records safety blocks and operational errors as failed tasks with a status
-reason. It does not automatically retry failures; a retry and backoff policy is
-deferred.
+V1 records cleanup errors as failed tasks with a status reason. It does not
+automatically retry failures; a retry and backoff policy is deferred.
 
 V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
 the expected cleanup duration. It does not use lease owners, fencing tokens, or
@@ -155,26 +154,15 @@ renewal. Work whose process stops before recording a terminal outcome remains
 leased until that deadline, after which another poll can reclaim it. The
 initial deployment therefore runs one reconciler replica.
 
-V1 deletes only when all of these remain true immediately before execution:
-
-- The branch is not `main`.
-- The target version is the branch head.
-- The branch has no child branches.
-- No Lance tag references any version on the target branch.
-- Every managed revision on the branch is expired.
-- The task lease has not expired.
-
-The operation deletes the entire leaf branch through Lance. V1 does not delete
-an isolated head version while retaining that branch, use force deletion, or
-support external-root shallow clones. Failed topology checks move the task to
-`failed` without performing a destructive operation.
+The reconciler delegates cleanup to Lance's normal `delete_branch` operation
+and records the result. It never uses force deletion. Application-level checks
+for branch head, children, tags, active managed revisions, and topology changes
+are deferred beyond this PR.
 
 ## Lineage
 
 V1 stores no application-level lineage and does not expose branch ancestry
-through the API or UI. The reconciler still reads branch topology directly from
-Lance when validating whether deletion is safe. Cross-dataset pipeline lineage
-is out of scope.
+through the API or UI. Cross-dataset pipeline lineage is out of scope.
 
 ## Deployment boundary
 

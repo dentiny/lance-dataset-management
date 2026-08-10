@@ -53,11 +53,10 @@ recording, shutdown, and crash recovery around a scripted fake cleaner.
 Success means active leases prevent duplicate claims, retention extension
 prevents deletion, and failures at each work boundary are recorded clearly.
 
-## M5 — Lance leaf-branch deletion
+## M5 — Lance branch deletion
 
-Implement topology inspection and normal Lance branch deletion. Reject `main`,
-non-head versions, child branches, tags, active managed revisions, and topology
-changes. External-root shallow clones remain unsupported.
+Implement normal Lance branch deletion for leased reconciliation tasks. Rely on
+Lance's own validation in this delivery increment.
 
-Success means only an eligible expired leaf branch is deleted, blocked branches
-fail with a retained status reason, and force deletion is never used.
+Success means Lance deletion succeeds or its error is retained on the failed
+task, and force deletion is never used.

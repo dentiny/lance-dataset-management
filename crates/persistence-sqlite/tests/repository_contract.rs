@@ -145,18 +145,6 @@ async fn claims_are_exclusive_and_complete_atomically() {
         .expect("revision exists");
     assert_eq!(expired.state, DatasetState::Expired);
 
-    let registration_during_cleanup = database
-        .repository
-        .register_revision(get_registration_request(
-            /*root_uri=*/ ROOT_URI, /*branch=*/ "feature", /*version=*/ 2,
-        ))
-        .await
-        .expect_err("leased branch rejects registration");
-    assert_eq!(
-        registration_during_cleanup.kind,
-        CatalogErrorKind::FailedPrecondition
-    );
-
     let update = database
         .repository
         .update_retention(UpdateRetention {

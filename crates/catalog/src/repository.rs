@@ -106,17 +106,6 @@ pub trait MetadataRepository: Send + Sync {
         key: LanceDatasetVersionId,
     ) -> BoxFuture<'_, CatalogResult<Option<DatasetRevision>>>;
 
-    /// Reports whether the key's root and branch contain any active managed
-    /// revision. The version component is ignored.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error when the backend cannot execute the query.
-    fn has_active_revisions_on_branch(
-        &self,
-        key: LanceDatasetVersionId,
-    ) -> BoxFuture<'_, CatalogResult<bool>>;
-
     /// Lists at most 50 revisions using inclusive timestamp-range filters.
     ///
     /// Results use the requested primary sort followed by deterministic

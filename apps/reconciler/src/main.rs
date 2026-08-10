@@ -1,11 +1,9 @@
 //! Lease-safe metadata reconciliation worker.
 
-use dataset_manager_catalog::{LanceInspector, MetadataRepository, RevisionCleaner};
+use dataset_manager_catalog::MetadataRepository;
 use dataset_manager_lance_adapter::{LanceAdapterConfig, LanceDatasetAdapter};
 use dataset_manager_persistence_sqlite::{SqliteCatalogConfig, SqliteMetadataRepository};
-use dataset_reconciler::{
-    ReconcilerConfig, ReconciliationEngine, SafetyCheckedCleaner, SystemClock,
-};
+use dataset_reconciler::{ReconcilerConfig, ReconciliationEngine, SystemClock};
 use std::env;
 use std::error::Error;
 use std::sync::Arc;
@@ -26,15 +24,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
     repository.ensure_schema().await?;
     let repository = repository as Arc<dyn MetadataRepository>;
     let adapter = Arc::new(LanceDatasetAdapter::new(LanceAdapterConfig::default()));
-    let cleaner = SafetyCheckedCleaner::new(
-        Arc::clone(&repository),
-        Arc::clone(&adapter) as Arc<dyn LanceInspector>,
-        adapter as Arc<dyn RevisionCleaner>,
-    );
 
     let engine = ReconciliationEngine::new(
         repository,
-        Arc::new(cleaner),
+        adapter,
         Arc::new(SystemClock),
         ReconcilerConfig {
             poll_interval: Duration::from_millis(parse_environment(

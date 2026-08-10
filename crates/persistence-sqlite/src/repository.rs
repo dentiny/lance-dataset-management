@@ -29,18 +29,13 @@ impl MetadataRepository for SqliteMetadataRepository {
                 pending_deletion_timestamp(request.creation_timestamp, request.retention)?;
 
             let mut transaction = self.pool.begin().await.map_err(storage_error)?;
-            let result = sqlx::query(
+            sqlx::query(
                 "INSERT INTO datasets (
                     root_uri, branch, version, creation_timestamp_ms, creator,
                     pipeline_name, retention_seconds, pending_deletion_timestamp,
                     storage_bytes, estimated_monthly_cost_microusd, state,
                     registered_at_ms, update_timestamp_ms
-                )
-                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM reconciliation_tasks
-                    WHERE root_uri = ? AND branch = ? AND state = 'leased'
-                )",
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
             )
             .bind(&request.root_uri)
             .bind(request.branch.as_str())
@@ -54,17 +49,9 @@ impl MetadataRepository for SqliteMetadataRepository {
             .bind(monthly_cost)
             .bind(request.registered_at.0)
             .bind(request.registered_at.0)
-            .bind(&request.root_uri)
-            .bind(request.branch.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(storage_error)?;
-            if result.rows_affected() == 0 {
-                return Err(catalog_error(
-                    CatalogErrorKind::FailedPrecondition,
-                    "cannot register a revision while branch cleanup is leased",
-                ));
-            }
 
             // The task table uses the same (root_uri, branch, version) primary
             // key as the dataset row, so one revision can have at most one
@@ -126,25 +113,6 @@ impl MetadataRepository for SqliteMetadataRepository {
                 .await
                 .map_err(storage_error)?;
             row.as_ref().map(dataset_revision).transpose()
-        })
-    }
-
-    fn has_active_revisions_on_branch(
-        &self,
-        key: LanceDatasetVersionId,
-    ) -> BoxFuture<'_, CatalogResult<bool>> {
-        Box::pin(async move {
-            sqlx::query_scalar(
-                "SELECT EXISTS(
-                    SELECT 1 FROM datasets
-                    WHERE root_uri = ? AND branch = ? AND state = 'active'
-                )",
-            )
-            .bind(key.root_uri)
-            .bind(key.branch.as_str())
-            .fetch_one(&self.pool)
-            .await
-            .map_err(storage_error)
         })
     }
 
