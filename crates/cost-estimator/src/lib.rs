@@ -26,7 +26,6 @@ impl CostEstimator for LocalCostEstimator {
                 tier: StorageTier::Local,
                 storage_bytes: request.storage_bytes,
                 monthly_cost: MicroUsd(0),
-                estimated_at: request.now,
                 estimator_version: "local-zero-v1".to_owned(),
             })
         })
@@ -151,7 +150,6 @@ fn estimate_standard_tier(
         tier: StorageTier::Standard,
         storage_bytes: request.storage_bytes,
         monthly_cost: MicroUsd(monthly_cost),
-        estimated_at: request.now,
         estimator_version: pricing.estimator_version.clone(),
     })
 }
@@ -176,7 +174,7 @@ fn invalid_input(message: &str) -> CatalogError {
 mod tests {
     use super::{CrusoeCostEstimator, LocalCostEstimator, OracleCostEstimator};
     use dataset_manager_catalog::{CostEstimationRequest, CostEstimator};
-    use dataset_manager_domain::{MicroUsd, StorageProvider, StorageTier, TimestampMillis};
+    use dataset_manager_domain::{MicroUsd, StorageProvider, StorageTier};
 
     const ONE_GIB: u64 = 1024 * 1024 * 1024;
 
@@ -212,7 +210,6 @@ mod tests {
         let future = estimator.estimate(CostEstimationRequest {
             provider,
             storage_bytes,
-            now: TimestampMillis(42),
         });
         futures_lite::future::block_on(future).expect("cost estimate")
     }

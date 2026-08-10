@@ -28,13 +28,13 @@ adapter contract tests pass against an on-disk database.
 ## M2 — Catalog service
 
 Implement the tonic gRPC server, post-commit registration, UUIDv7 assignment,
-idempotency, read-only Lance validation, provider-selected cost estimation,
-list/detail/retention RPCs, standard gRPC health checks, errors, deadlines, and
-tracing.
+read-only Lance validation, provider-selected cost estimation,
+list/detail/retention RPCs, standard gRPC health checks, errors, deadlines,
+and tracing.
 
-Success means a real committed Lance revision can be registered and retried,
-invalid references leave no partial metadata, the Rust SDK passes service
-integration tests, and RPC handlers contain no SQL.
+Success means a real committed Lance revision can be registered, invalid
+references leave no partial metadata, the Rust SDK passes service integration
+tests, and RPC handlers contain no SQL.
 
 ## M3 — Management UI
 
@@ -74,9 +74,10 @@ blocked, and failed tasks.
 
 ## M7 — Application write WAL
 
-Add durable write intents and prepare/commit/abort APIs. Recover commits that
-occur before catalog publication, clean exclusively owned abandoned writes, and
-prevent reconciliation from racing with an active writer.
+Add durable write intents and idempotent prepare/commit/abort APIs. Use the
+write-intent ID as the registration idempotency token, recover commits that
+occur before catalog publication, clean exclusively owned abandoned writes,
+and prevent reconciliation from racing with an active writer.
 
 Success means every failure boundary is idempotently recoverable and no
 abandoned cleanup can remove committed or shared data.

@@ -1,18 +1,23 @@
+//! Persistence contract for catalog metadata and reconciliation work.
+//!
+//! This module defines the commands, queries, and [`MetadataRepository`] port
+//! used by the manager and reconciler. Backend crates implement the port with
+//! their own transaction and locking semantics; this module contains no SQL or
+//! database-specific types.
+
 use crate::{BoxFuture, CatalogResult};
 use dataset_manager_domain::{
-    BranchName, DatasetId, DatasetRevision, ReconciliationTask, RetentionSeconds, RevisionKey,
-    SortDirection, SortField, StorageProvider, TimestampMillis,
+    BranchName, DatasetId, DatasetRevision, LanceDatasetVersionId, ReconciliationTask,
+    RetentionSeconds, SortDirection, SortField, StorageProvider, TimestampMillis,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RegisterRevision {
     /// Omitted for the first registered revision at a new root.
     pub dataset_id: Option<DatasetId>,
-    pub idempotency_key: String,
     pub root_uri: String,
     pub branch: BranchName,
     pub version: u64,
-    pub manifest_id: Option<String>,
     pub created_at: TimestampMillis,
     pub creator: String,
     pub pipeline_name: Option<String>,
@@ -48,7 +53,7 @@ pub struct RevisionPage {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UpdateRetention {
-    pub key: RevisionKey,
+    pub key: LanceDatasetVersionId,
     pub retention: RetentionSeconds,
     pub expected_generation: u64,
     pub updated_by: String,
@@ -65,7 +70,7 @@ pub struct ClaimTasks {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LeaseIdentity {
-    pub key: RevisionKey,
+    pub key: LanceDatasetVersionId,
     pub worker_id: String,
     pub fence_token: u64,
 }
@@ -94,7 +99,7 @@ pub trait MetadataRepository: Send + Sync {
 
     fn get_revision(
         &self,
-        key: RevisionKey,
+        key: LanceDatasetVersionId,
     ) -> BoxFuture<'_, CatalogResult<Option<DatasetRevision>>>;
 
     fn list_revisions(&self, query: RevisionQuery) -> BoxFuture<'_, CatalogResult<RevisionPage>>;

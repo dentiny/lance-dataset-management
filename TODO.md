@@ -17,6 +17,7 @@ The write WAL is required, but follows the core V1 lifecycle:
 
 - [ ] Add durable `prepared`, `committed`, `aborted`, and `expired` write intents
 - [ ] Add idempotent prepare, commit, and abort APIs
+- [ ] Use the write-intent ID as the registration idempotency token
 - [ ] Recover a Lance commit that occurred before catalog publication
 - [ ] Clean abandoned data only when the intent has exclusive ownership
 - [ ] Block branch deletion while a write intent can still publish

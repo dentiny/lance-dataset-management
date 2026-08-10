@@ -61,13 +61,13 @@ impl BranchName {
 
 /// The globally unique catalog key for one managed pipeline output.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct RevisionKey {
+pub struct LanceDatasetVersionId {
     pub dataset_id: DatasetId,
     pub branch: BranchName,
     pub version: u64,
 }
 
-impl RevisionKey {
+impl LanceDatasetVersionId {
     /// Creates a globally unique managed revision key.
     ///
     /// # Errors
@@ -91,12 +91,12 @@ impl RevisionKey {
 
 #[cfg(test)]
 mod tests {
-    use super::{BranchName, DatasetId, RevisionKey};
+    use super::{BranchName, DatasetId, LanceDatasetVersionId};
 
     #[test]
     fn rejects_zero_version() {
         let dataset_id = DatasetId::new("dataset").expect("valid dataset ID");
-        let result = RevisionKey::new(dataset_id, BranchName::main(), 0);
+        let result = LanceDatasetVersionId::new(dataset_id, BranchName::main(), 0);
         assert!(result.is_err());
     }
 

@@ -79,8 +79,7 @@ preserving the domain operations.
 V1 uses post-commit registration:
 
 1. A pipeline commits a Lance revision.
-2. It submits the root URI, branch, version, retention, storage provider, and
-   an idempotency key.
+2. It submits the root URI, branch, version, retention, and storage provider.
 3. The manager validates the Lance reference and obtains its storage size.
 4. The provider-specific estimator calculates monthly cost.
 5. The catalog assigns a dataset ID for a new root and atomically inserts the
@@ -88,6 +87,7 @@ V1 uses post-commit registration:
 
 Only pipeline-published versions are cataloged. Lance remains authoritative for
 all physical manifests, maintenance versions, branches, and tags.
+Retry-safe registration is deferred to the M7 write-intent protocol.
 
 ## Cost estimation
 
@@ -101,8 +101,8 @@ S3-compatible URI.
 
 The manager, rather than the caller, calculates cost from Lance-reported storage
 bytes. Each stored estimate includes provider, tier, input bytes, monthly
-micro-USD, calculation timestamp, and estimator/pricing version. Rates are
-configuration, not source-code constants.
+micro-USD, and estimator/pricing version. Rates are configuration, not
+source-code constants.
 
 ## Retention
 

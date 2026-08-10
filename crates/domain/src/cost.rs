@@ -1,5 +1,3 @@
-use crate::TimestampMillis;
-
 /// Fixed-point estimated monthly cost in millionths of one US dollar.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub struct MicroUsd(pub u64);
@@ -26,6 +24,5 @@ pub struct CostEstimate {
     pub tier: StorageTier,
     pub storage_bytes: u64,
     pub monthly_cost: MicroUsd,
-    pub estimated_at: TimestampMillis,
     pub estimator_version: String,
 }

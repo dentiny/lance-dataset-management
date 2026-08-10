@@ -1,11 +1,10 @@
 use crate::{BoxFuture, CatalogResult};
-use dataset_manager_domain::{CostEstimate, StorageProvider, TimestampMillis};
+use dataset_manager_domain::{CostEstimate, StorageProvider};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CostEstimationRequest {
     pub provider: StorageProvider,
     pub storage_bytes: u64,
-    pub now: TimestampMillis,
 }
 
 /// Provider-specific monthly storage-cost estimation.

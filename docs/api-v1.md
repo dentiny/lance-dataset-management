@@ -20,14 +20,12 @@ micro-USD.
 Registers one successfully committed pipeline revision. The request includes:
 
 - Optional `dataset_id`; omitted for the first revision at a new root
-- Required pipeline-generated `idempotency_key`
-- Root URI, branch, Lance version, and optional manifest identity
+- Root URI, branch, and Lance version
 - Creation time, creator, and optional pipeline name
 - Retention and required storage provider: Crusoe, Oracle, or local
 
-The catalog assigns a UUIDv7 for a new root. Retrying an idempotency key with an
-equivalent request returns the original revision. Reusing the key with a
-different request returns `ALREADY_EXISTS`.
+The catalog assigns a UUIDv7 for a new root. Registration retry guarantees are
+deferred to M7, where the write-intent ID becomes the idempotency token.
 
 The manager validates that the submitted Lance root, branch, and version exist
 and obtains storage bytes before publishing metadata. The caller does not
@@ -37,7 +35,7 @@ provide cost:
 - Local always returns `0` micro-USD per month.
 
 The response includes provider, tier, input storage bytes, estimated monthly
-cost, estimation timestamp, and estimator/pricing version.
+cost, and estimator/pricing version.
 
 ## ListRevisions
 
@@ -62,9 +60,9 @@ Changing those values requires starting without a token.
 
 ## GetRevision
 
-Accepts a structured `RevisionKey`, so hierarchical branch names containing
-`/` require no URL escaping. The response includes catalog metadata, current
-reconciliation state, and branch ancestry read from Lance.
+Accepts a structured `LanceDatasetVersionId`, so hierarchical branch names
+containing `/` require no URL escaping. The response includes catalog metadata,
+current reconciliation state, and branch ancestry read from Lance.
 
 ## UpdateRetention
 
@@ -82,12 +80,10 @@ generation returns `ABORTED`. Deleted revisions cannot be revived in V1.
 
 - `INVALID_ARGUMENT`: malformed key, filters, page token, retention, or cost
 - `NOT_FOUND`: catalog revision or submitted Lance reference does not exist
-- `ALREADY_EXISTS`: conflicting registration idempotency key
 - `ABORTED`: optimistic generation or lease was superseded
 - `FAILED_PRECONDITION`: request violates lifecycle or leaf-deletion policy
 - `UNAVAILABLE`: transient database, storage, or network failure
 - `INTERNAL`: unexpected invariant or implementation failure
 
 The Rust SDK returns tonic `Status` values without hiding their gRPC codes.
-Automatic retries are not enabled in M0; callers may safely retry documented
-idempotent operations with a deadline.
+Automatic retries are not enabled in M0.

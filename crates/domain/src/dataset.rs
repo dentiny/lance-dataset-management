@@ -1,4 +1,4 @@
-use crate::{CostEstimate, RetentionSeconds, RevisionKey, TimestampMillis};
+use crate::{CostEstimate, LanceDatasetVersionId, RetentionSeconds, TimestampMillis};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DatasetState {
@@ -10,9 +10,8 @@ pub enum DatasetState {
 /// The current catalog view of one pipeline-published Lance revision.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DatasetRevision {
-    pub key: RevisionKey,
+    pub key: LanceDatasetVersionId,
     pub root_uri: String,
-    pub manifest_id: Option<String>,
     pub created_at: TimestampMillis,
     pub creator: String,
     pub pipeline_name: Option<String>,

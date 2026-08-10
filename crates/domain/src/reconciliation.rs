@@ -1,4 +1,4 @@
-use crate::{RevisionKey, TimestampMillis};
+use crate::{LanceDatasetVersionId, TimestampMillis};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ReconciliationState {
@@ -13,7 +13,7 @@ pub enum ReconciliationState {
 /// Durable scheduling and lease state for one revision's deletion workflow.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReconciliationTask {
-    pub key: RevisionKey,
+    pub key: LanceDatasetVersionId,
     pub state: ReconciliationState,
     pub expected_generation: Option<u64>,
     pub lease_owner: Option<String>,

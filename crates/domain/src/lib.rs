@@ -10,6 +10,6 @@ mod time;
 pub use cost::{CostEstimate, MicroUsd, StorageProvider, StorageTier};
 pub use dataset::{DatasetRevision, DatasetState, SortDirection, SortField};
 pub use error::DomainError;
-pub use identity::{BranchName, DatasetId, RevisionKey};
+pub use identity::{BranchName, DatasetId, LanceDatasetVersionId};
 pub use reconciliation::{ReconciliationState, ReconciliationTask};
 pub use time::{RetentionSeconds, TimestampMillis};

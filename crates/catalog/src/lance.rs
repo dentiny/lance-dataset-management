@@ -19,7 +19,6 @@ pub trait LanceInspector: Send + Sync {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct InspectedRevision {
-    pub manifest_id: Option<String>,
     pub storage_bytes: u64,
     pub exists: bool,
 }

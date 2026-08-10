@@ -8,9 +8,7 @@ CREATE TABLE datasets (
     branch TEXT NOT NULL,
     version INTEGER NOT NULL,
 
-    registration_idempotency_key TEXT NOT NULL UNIQUE,
     root_uri TEXT NOT NULL,
-    manifest_id TEXT,
 
     created_at_ms INTEGER NOT NULL,
     creator TEXT NOT NULL,
@@ -23,7 +21,6 @@ CREATE TABLE datasets (
     storage_tier TEXT NOT NULL,
     estimated_storage_bytes INTEGER NOT NULL,
     estimated_monthly_cost_microusd INTEGER NOT NULL,
-    cost_estimated_at_ms INTEGER NOT NULL,
     cost_estimator_version TEXT NOT NULL,
     metadata_json TEXT NOT NULL DEFAULT '{}',
 

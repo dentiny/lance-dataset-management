@@ -9,7 +9,7 @@ service DatasetCatalogService {
   rpc UpdateRetention(UpdateRetentionRequest) returns (UpdateRetentionResponse);
 }
 
-message RevisionKey {
+message LanceDatasetVersionId {
   string dataset_id = 1;
   string branch = 2;
   uint64 version = 3;
@@ -46,16 +46,16 @@ enum StorageTier {
 }
 
 message DatasetRevision {
-  RevisionKey key = 1;
+  LanceDatasetVersionId key = 1;
   string root_uri = 2;
-  optional string manifest_id = 3;
+  reserved 3;
   int64 created_at_ms = 4;
   string creator = 5;
   optional string pipeline_name = 6;
   uint64 retention_seconds = 7;
   int64 deletion_at_ms = 8;
   uint64 estimated_monthly_cost_microusd = 9;
-  int64 cost_estimated_at_ms = 10;
+  reserved 10;
   DatasetState state = 11;
   uint64 generation = 12;
   int64 registered_at_ms = 13;
@@ -70,11 +70,11 @@ message DatasetRevision {
 
 message RegisterRevisionRequest {
   optional string dataset_id = 1;
-  string idempotency_key = 2;
+  reserved 2;
   string root_uri = 3;
   string branch = 4;
   uint64 version = 5;
-  optional string manifest_id = 6;
+  reserved 6;
   int64 created_at_ms = 7;
   string creator = 8;
   optional string pipeline_name = 9;
@@ -119,7 +119,7 @@ message ListRevisionsResponse {
 }
 
 message GetRevisionRequest {
-  RevisionKey key = 1;
+  LanceDatasetVersionId key = 1;
 }
 
 message BranchReference {
@@ -138,7 +138,7 @@ message GetRevisionResponse {
 }
 
 message UpdateRetentionRequest {
-  RevisionKey key = 1;
+  LanceDatasetVersionId key = 1;
   uint64 retention_seconds = 2;
   uint64 expected_generation = 3;
   string updated_by = 4;
