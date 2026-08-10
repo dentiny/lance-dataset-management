@@ -25,7 +25,7 @@ pub struct RegisterRevision {
     pub registered_at: TimestampMillis,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct RevisionFilter {
     pub creator: Option<String>,
     pub creation_timestamp_start: Option<TimestampMillis>,

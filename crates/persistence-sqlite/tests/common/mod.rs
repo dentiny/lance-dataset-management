@@ -28,26 +28,19 @@ impl TestDatabase {
     }
 }
 
-pub fn registration(
-    root_uri: &str,
-    branch: &str,
-    version: u64,
-    creation_timestamp: i64,
-    retention_seconds: Option<u64>,
-    creator: &str,
-    monthly_cost: u64,
-) -> RegisterRevision {
+pub fn registration(root_uri: &str, branch: &str, version: u64) -> RegisterRevision {
+    let creation_timestamp = i64::try_from(version).expect("version fits timestamp") * 1_000;
     RegisterRevision {
         root_uri: root_uri.to_owned(),
         branch: BranchName::new(branch).expect("branch"),
         version,
         creation_timestamp: TimestampMillis(creation_timestamp),
-        creator: creator.to_owned(),
+        creator: "alice".to_owned(),
         pipeline_name: Some("test-pipeline".to_owned()),
-        retention: retention_seconds.map(RetentionSeconds),
+        retention: Some(RetentionSeconds(60)),
         cost_estimate: CostEstimate {
             storage_bytes: version * 1_024,
-            monthly_cost: MicroUsd(monthly_cost),
+            monthly_cost: MicroUsd(100),
         },
         registered_at: TimestampMillis(creation_timestamp + 10),
     }
