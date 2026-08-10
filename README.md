@@ -5,9 +5,9 @@ pipeline-published [Lance](https://lance.org/) dataset revisions.
 
 ## Status
 
-Milestones 0 through 2, 4, and 5 provide the contracts, tested on-disk `SQLite`
-repository, tonic gRPC catalog service, lease-safe reconciliation, and
-normal Lance branch deletion. The management UI remains later work.
+Milestones 0 through 2 and 4 provide the contracts, tested on-disk `SQLite`
+repository, tonic gRPC catalog service, lease-safe reconciliation, and normal
+Lance branch deletion. The management UI remains later work.
 
 ## Workspace
 

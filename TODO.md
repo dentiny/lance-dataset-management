@@ -6,8 +6,7 @@
 - [x] M1: implement the SQLite catalog and repository contract tests
 - [x] M2: implement the tonic gRPC catalog service and read-only Lance inspection
 - [ ] M3: implement the server-rendered management UI
-- [x] M4: implement lease-safe reconciliation with a fake cleaner
-- [ ] M5: implement normal Lance branch deletion
+- [x] M4: implement lease-safe reconciliation and normal Lance branch deletion
 
 ## Deferred V1 core hardening
 
@@ -38,7 +37,7 @@
 - [ ] Test crashes at every write/catalog boundary
 
 This application-level WAL is distinct from SQLite WAL journal mode, which is
-enabled as part of M1. It is not part of the M0–M5 delivery plan.
+enabled as part of M1. It is not part of the required delivery milestones.
 
 ## Deferred capabilities
 

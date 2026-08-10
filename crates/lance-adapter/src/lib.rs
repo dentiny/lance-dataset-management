@@ -1,6 +1,6 @@
 //! Lance inspection and branch cleanup adapter boundary.
 //!
-//! M2 adds read-only revision inspection. M5 adds destructive cleanup.
+//! M2 adds read-only revision inspection. M4 adds destructive cleanup.
 
 use dataset_manager_catalog::{
     BoxFuture, CatalogError, CatalogErrorKind, CatalogResult, CleanupResult, InspectedRevision,

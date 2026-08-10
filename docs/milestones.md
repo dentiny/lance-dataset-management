@@ -48,16 +48,10 @@ editing is unavailable after a revision leaves the active state.
 ## M4 — Reconciliation engine
 
 Implement polling, a bounded task queue, bounded concurrency, long lease
-timestamps, terminal failure recording, and crash recovery around a scripted
-fake cleaner.
+timestamps, terminal failure recording, crash recovery, and normal Lance branch
+deletion. Rely on Lance's own deletion validation.
 
 Success means active leases prevent duplicate claims, retention extension
-prevents deletion, and failures at each work boundary are recorded clearly.
-
-## M5 — Lance branch deletion
-
-Implement normal Lance branch deletion for leased reconciliation tasks. Rely on
-Lance's own validation in this delivery increment.
-
-Success means Lance deletion succeeds or its error is retained on the failed
-task, and force deletion is never used.
+prevents deletion, Lance deletion succeeds or its error is retained on the
+failed task, failures at each work boundary are recorded clearly, and force
+deletion is never used.
