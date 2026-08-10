@@ -62,22 +62,14 @@ pub struct UpdateRetention {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ClaimTasks {
-    pub worker_id: String,
     pub now: TimestampMillis,
     pub lease_until: TimestampMillis,
     pub limit: u16,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct LeaseIdentity {
-    pub key: LanceDatasetVersionId,
-    pub worker_id: String,
-    pub fence_token: u64,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RetryTask {
-    pub lease: LeaseIdentity,
+    pub key: LanceDatasetVersionId,
     pub next_attempt_at: TimestampMillis,
     pub error: String,
     pub now: TimestampMillis,
@@ -85,7 +77,7 @@ pub struct RetryTask {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CompleteTask {
-    pub lease: LeaseIdentity,
+    pub key: LanceDatasetVersionId,
     pub result_json: String,
     pub actually_deleted_at: TimestampMillis,
 }
@@ -114,18 +106,11 @@ pub trait MetadataRepository: Send + Sync {
         request: ClaimTasks,
     ) -> BoxFuture<'_, CatalogResult<Vec<ReconciliationTask>>>;
 
-    fn renew_lease(
-        &self,
-        lease: LeaseIdentity,
-        lease_until: TimestampMillis,
-        now: TimestampMillis,
-    ) -> BoxFuture<'_, CatalogResult<ReconciliationTask>>;
-
     fn retry_task(&self, request: RetryTask) -> BoxFuture<'_, CatalogResult<()>>;
 
     fn mark_gc_pending(
         &self,
-        lease: LeaseIdentity,
+        key: LanceDatasetVersionId,
         reason: String,
         next_attempt_at: TimestampMillis,
         now: TimestampMillis,

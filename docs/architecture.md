@@ -67,7 +67,7 @@ V1 intentionally uses two tables:
 - `datasets`: one row per managed revision, containing registration, retention,
   cost, and lifecycle metadata.
 - `reconciliation_tasks`: one durable deletion workflow per managed revision,
-  containing scheduling, lease, fencing, retry, error, and result state.
+  containing scheduling, lease expiration, retry, error, and result state.
 
 The canonical SQLite DDL is
 [`migrations/sqlite/0001_initial.sql`](../migrations/sqlite/0001_initial.sql).
@@ -127,8 +127,9 @@ scheduled -> leased -> succeeded
                  `---> dead
 ```
 
-Every acquisition or reclaim increments `fence_token`. Renewal and completion
-must match the revision key, worker ID, and fence token.
+V1 uses one long `lease_until_ms` timestamp, configured to at least ten times
+the expected cleanup duration. It does not use lease owners, fencing tokens, or
+renewal. The initial deployment therefore runs one reconciler replica.
 
 V1 deletes only when all of these remain true immediately before execution:
 
@@ -137,7 +138,7 @@ V1 deletes only when all of these remain true immediately before execution:
 - The branch has no child branches.
 - No Lance tag references the target.
 - Every managed revision on the branch is expired.
-- The dataset generation and worker lease still match.
+- The dataset generation still matches and the task lease has not expired.
 
 The operation deletes the entire leaf branch through Lance. V1 does not delete
 an isolated head version while retaining that branch, use force deletion, or

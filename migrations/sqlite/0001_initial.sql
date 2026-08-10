@@ -76,9 +76,7 @@ CREATE TABLE reconciliation_tasks (
         )),
     expected_generation INTEGER,
 
-    lease_owner TEXT,
     lease_until_ms INTEGER,
-    fence_token INTEGER NOT NULL DEFAULT 0,
 
     next_attempt_at_ms INTEGER NOT NULL,
     attempt_count INTEGER NOT NULL DEFAULT 0,
@@ -93,13 +91,11 @@ CREATE TABLE reconciliation_tasks (
         ON DELETE RESTRICT,
 
     CHECK (expected_generation IS NULL OR expected_generation >= 1),
-    CHECK (fence_token >= 0),
     CHECK (attempt_count >= 0),
     CHECK (result_json IS NULL OR json_valid(result_json)),
     CHECK (
         (
             state = 'leased' AND
-            lease_owner IS NOT NULL AND
             lease_until_ms IS NOT NULL AND
             expected_generation IS NOT NULL
         ) OR state != 'leased'

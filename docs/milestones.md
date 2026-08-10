@@ -19,9 +19,9 @@ compiles against it, and no unresolved design choice blocks M1.
 
 Implement migrations and `MetadataRepository` using an on-disk WAL database.
 Add registration, lookup, filters, keyset pagination, retention compare-and-set,
-atomic claims, lease renewal, fencing, retry, and completion.
+atomic claims, long lease timestamps, retry, and completion.
 
-Success means concurrent connections cannot claim the same fencing generation,
+Success means concurrent connections cannot claim the same available task,
 stale retention updates fail, required queries use their intended indexes, and
 adapter contract tests pass against an on-disk database.
 
@@ -47,10 +47,10 @@ forms display a conflict instead of overwriting data.
 
 ## M4 — Reconciliation engine
 
-Implement polling, bounded concurrency, lease renewal, fencing, backoff, retry
+Implement polling, bounded concurrency, long lease timestamps, backoff, retry
 limits, shutdown, and crash recovery around a scripted fake cleaner.
 
-Success means stale workers cannot update reclaimed tasks, retention extension
+Success means active leases prevent duplicate claims, retention extension
 prevents deletion, and failures at each work boundary recover automatically.
 
 ## M5 — Lance leaf-branch deletion
