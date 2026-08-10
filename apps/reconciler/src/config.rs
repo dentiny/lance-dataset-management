@@ -2,7 +2,7 @@ use dataset_manager_catalog::{CatalogError, CatalogErrorKind, CatalogResult};
 use std::time::Duration;
 
 pub const MAX_WORKER_COUNT: u16 = 256;
-pub const MIN_POLL_INTERVAL: Duration = Duration::from_secs(300);
+pub const MIN_POLL_INTERVAL: Duration = Duration::from_mins(5);
 
 /// Polling, lease, and concurrency settings.
 #[derive(Clone, Debug, Eq, PartialEq)]
