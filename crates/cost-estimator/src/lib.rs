@@ -178,6 +178,6 @@ mod tests {
             provider,
             storage_bytes,
         });
-        futures_lite::future::block_on(future).expect("cost estimate")
+        pollster::block_on(future).expect("cost estimate")
     }
 }

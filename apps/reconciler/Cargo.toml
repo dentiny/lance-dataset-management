@@ -7,7 +7,7 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-clap = { version = "4.6.6", features = ["derive"] }
+clap = { version = "4.6.6", default-features = false, features = ["derive", "error-context", "help", "std", "usage"] }
 dataset-manager-catalog = { path = "../../crates/catalog" }
 dataset-manager-domain = { path = "../../crates/domain" }
 dataset-manager-lance-adapter = { path = "../../crates/lance-adapter" }
