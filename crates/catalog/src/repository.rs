@@ -126,13 +126,15 @@ pub trait MetadataRepository: Send + Sync {
     ///
     /// `expected_update_timestamp` must match the stored value and `now` must
     /// be strictly newer. Finite retention creates or reschedules the task;
-    /// forever retention removes it.
+    /// forever retention removes it. A finite retention period must resolve to
+    /// a deletion timestamp later than `now`.
     ///
     /// # Errors
     ///
     /// Returns `NotFound` for an unknown key, `Conflict` for a stale timestamp,
     /// `FailedPrecondition` after the revision leaves `active`, or
-    /// `InvalidInput` when `now` is not strictly newer.
+    /// `InvalidInput` when `now` is not strictly newer or the requested
+    /// retention period has already elapsed.
     fn update_retention(
         &self,
         request: UpdateRetention,

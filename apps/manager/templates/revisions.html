@@ -74,6 +74,7 @@
           <th>Storage</th>
           <th>Monthly cost</th>
           <th>State</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
@@ -91,6 +92,7 @@
           <td>{{ row.storage }}</td>
           <td>{{ row.monthly_cost }}</td>
           <td><span class="state">{{ row.state }}</span></td>
+          <td><a class="manage-link" href="{{ row.detail_href }}">Manage retention</a></td>
         </tr>
       {% endfor %}
       </tbody>

@@ -31,7 +31,7 @@ Open the URL manually if the browser does not launch automatically.
 
 - Expand **Filters and sorting** to filter by creator, creation time, or
   deletion timestamp and change the ordering.
-- Select a revision URI to open its detail page.
+- Select **Manage retention** (or the revision URI) to open its detail page.
 - Change the retention duration or select **Retain forever** on an active
   revision.
 
