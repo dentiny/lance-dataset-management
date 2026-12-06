@@ -8,9 +8,8 @@ use dataset_manager_catalog::{
 };
 use dataset_manager_domain::BranchName;
 use futures::StreamExt;
-use lance::{Dataset, Error as LanceError};
-use lance_index::DatasetIndexExt;
-use lance_table::format::RowIdMeta;
+use lance::{Dataset, Error as LanceError, index::DatasetIndexExt};
+use lance_table::io::deletion::deletion_file_path;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LanceAdapterConfig {
@@ -114,46 +113,66 @@ fn has_external_base_path(dataset: &Dataset, root_uri: &str) -> bool {
 
 async fn revision_storage_bytes(dataset: &Dataset) -> CatalogResult<u64> {
     let manifest = dataset.manifest();
+    let object_store = dataset
+        .object_store(None)
+        .await
+        .map_err(|error| lance_error(&error))?;
     let mut total = 0;
-    let mut missing_size_paths = Vec::new();
+    let mut missing_size_objects = Vec::new();
     match dataset.manifest_location().size {
         Some(size) => total = checked_add(total, size)?,
-        None => missing_size_paths.push(dataset.manifest_location().path.clone()),
+        None => missing_size_objects.push((
+            object_store.clone(),
+            dataset.manifest_location().path.clone(),
+        )),
     }
 
     for fragment in manifest.fragments.iter() {
+        // Inline row IDs and deletion vectors are counted with the manifest.
+        // Spilled row IDs are stored in one of the fragment's data files.
         for file in &fragment.files {
             match file.file_size_bytes.get() {
                 Some(size) => total = checked_add(total, size.get())?,
-                None => missing_size_paths.push(dataset.data_dir().child(file.path.as_str())),
+                None => missing_size_objects.push(
+                    dataset
+                        .resolve_data_file_location(file)
+                        .await
+                        .map_err(|error| lance_error(&error))?,
+                ),
             }
         }
 
-        if let Some(deletion) = &fragment.deletion_file {
-            let filename = format!(
-                "{}-{}-{}.{}",
-                fragment.id,
-                deletion.read_version,
-                deletion.id,
-                deletion.file_type.suffix()
-            );
-            missing_size_paths.push(dataset.deletions_dir().child(filename));
-        }
-
-        if let Some(RowIdMeta::External(file)) = &fragment.row_id_meta {
-            total = checked_add(total, file.size)?;
+        if let Some(deletion) = &fragment.deletion_file
+            && deletion.inline.is_none()
+        {
+            let (store, base) = if let Some(base_id) = deletion.base_id {
+                let base = manifest.base_paths.get(&base_id).ok_or_else(|| {
+                    catalog_error(
+                        CatalogErrorKind::Storage,
+                        format!("missing deletion base {base_id}"),
+                    )
+                })?;
+                let path = base
+                    .extract_path(dataset.session().store_registry())
+                    .map_err(|error| lance_error(&error))?;
+                let store = dataset
+                    .object_store(Some(base_id))
+                    .await
+                    .map_err(|error| lance_error(&error))?;
+                (store, path)
+            } else {
+                (object_store.clone(), dataset.branch_location().path)
+            };
+            missing_size_objects.push((store, deletion_file_path(&base, fragment.id, deletion)));
         }
     }
 
-    let object_store = dataset.object_store();
-    let mut sizes = futures::stream::iter(missing_size_paths)
-        .map(|path| async move {
-            object_store
-                .size(&path)
-                .await
-                .map_err(|error| lance_error(&error))
-        })
-        .buffer_unordered(object_store.io_parallelism());
+    let mut sizes =
+        futures::stream::iter(missing_size_objects)
+            .map(|(store, path)| async move {
+                store.size(&path).await.map_err(|error| lance_error(&error))
+            })
+            .buffer_unordered(object_store.io_parallelism());
     while let Some(size) = sizes.next().await {
         total = checked_add(total, size?)?;
     }
@@ -163,8 +182,8 @@ async fn revision_storage_bytes(dataset: &Dataset) -> CatalogResult<u64> {
         .await
         .map_err(|error| lance_error(&error))?;
     for index in indices.iter() {
-        let index_directory = dataset.indices_dir().child(index.uuid.to_string());
-        let mut entries = dataset.object_store().read_dir_all(&index_directory, None);
+        let index_directory = dataset.indices_dir().join(index.uuid.to_string());
+        let mut entries = object_store.read_dir_all(&index_directory, None);
         while let Some(entry) = entries.next().await {
             let entry = entry.map_err(|error| lance_error(&error))?;
             total = checked_add(total, entry.size)?;
